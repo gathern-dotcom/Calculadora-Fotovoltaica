@@ -57,7 +57,8 @@ export async function POST(req) {
       `🔌 ${v.cargas.length} carga(s) · ${n1(resumen.potencia_instalada_w)} W instalados · ${n1(resumen.energia_dia_kwh)} kWh/día`,
       resumen.mayor_pico_arranque_w > 0 ? `⚠️ Pico de arranque de motor: +${n1(resumen.mayor_pico_arranque_w)} W` : null,
       adecuaciones.length ? `🧱 ${adecuaciones.length} adecuación(es) acordada(s) con el cliente` : null,
-      `📷 ${(v.fotos || []).length} foto(s)`,
+      v.firma?.nombre ? `✍️ Firmado en pantalla por ${t(v.firma.nombre)}` : null,
+      `📷 ${(v.fotos || []).filter(f => f.categoria !== 'firma_cliente').length} foto(s)`,
       `🙋 Técnico: ${t(v.tecnico_nombre || perfil.nombre || perfil.email)}`,
       '➡️ Pendiente de dimensionamiento final en Preventa'
     ]);

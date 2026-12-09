@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { SUPABASE_URL } from '../lib/supabase-config';
 
 const ROLES = {
   comercial: 'Comercial',
@@ -23,11 +24,23 @@ export default function AuthGate({ children }) {
 
   useEffect(() => {
     let activo = true;
-    supabase.auth.getSession().then(({ data }) => {
+    (async () => {
+      // Sin señal, Supabase reintenta renovar un acceso vencido durante mucho
+      // tiempo. Si este celular ya inició sesión antes y no hay conexión, se entra
+      // directo en modo sin señal con el perfil guardado.
+      const offline = sesionSinSenal();
+      if (offline && !(await hayConexion())) {
+        if (!activo) return;
+        setSession(offline.session);
+        setPerfil({ ...offline.perfil, sinSenal: true });
+        setCargando(false);
+        return;
+      }
+      const { data } = await supabase.auth.getSession();
       if (!activo) return;
       setSession(data.session);
       if (!data.session) setCargando(false);
-    });
+    })();
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nueva) => {
       setSession(nueva);
       if (!nueva) {
@@ -42,20 +55,35 @@ export default function AuthGate({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
+    if (!session?.user?.id || session.sinSenal) return;
     setCargando(true);
     supabase
       .from('perfiles')
       .select('id, email, nombre, rol, activo')
       .eq('id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        setPerfil(data || { id: session.user.id, email: session.user.email, rol: null, activo: true });
+      .then(({ data, error }) => {
+        if (error) {
+          // Sin señal: se usa el perfil que quedó guardado en este celular
+          const guardado = leerPerfilGuardado(session.user.id);
+          setPerfil(guardado ? { ...guardado, sinSenal: true } : { id: session.user.id, email: session.user.email, rol: null, activo: true });
+        } else {
+          setPerfil(data || { id: session.user.id, email: session.user.email, rol: null, activo: true });
+          if (data) guardarPerfil(data);
+        }
         setCargando(false);
       });
-  }, [session?.user?.id]);
+  }, [session?.user?.id, session?.sinSenal]);
 
-  const salir = () => supabase.auth.signOut();
+  const salir = async () => {
+    try {
+      localStorage.removeItem(CLAVE_PERFIL);
+    } catch {
+      /* sin almacenamiento */
+    }
+    await supabase.auth.signOut();
+    if (session?.sinSenal) window.location.reload();
+  };
 
   if (cargando) {
     return <Pantalla><p className="text-sm text-brand-muted">Cargando…</p></Pantalla>;
@@ -79,6 +107,55 @@ export default function AuthGate({ children }) {
   }
 
   return children({ session, perfil, salir });
+}
+
+// ---- Perfil guardado en el celular para trabajar sin señal ----
+const CLAVE_PERFIL = 'sinergy-perfil';
+const CLAVE_SESION = 'sb-brcnxiqetcuhnfvlcwgp-auth-token';
+
+function guardarPerfil(perfil) {
+  try {
+    localStorage.setItem(CLAVE_PERFIL, JSON.stringify(perfil));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+function leerPerfilGuardado(userId) {
+  try {
+    const p = JSON.parse(localStorage.getItem(CLAVE_PERFIL) || 'null');
+    return p && (!userId || p.id === userId) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+// ¿Responde Supabase? (navigator.onLine no basta: el celular puede tener wifi sin internet)
+async function hayConexion() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    await fetch(`${SUPABASE_URL}/auth/v1/health`, { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(t);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sesionSinSenal() {
+  try {
+    // La sesión de Supabase sigue en el celular (no se cerró sesión) aunque el acceso esté vencido
+    const raw = Object.keys(localStorage).find(k => k === CLAVE_SESION || (k.startsWith('sb-') && k.endsWith('-auth-token')));
+    const stored = raw ? JSON.parse(localStorage.getItem(raw) || 'null') : null;
+    const userId = stored?.user?.id;
+    const perfil = leerPerfilGuardado(userId);
+    if (!userId || !perfil?.rol) return null;
+    return { session: { user: stored.user, sinSenal: true }, perfil };
+  } catch {
+    return null;
+  }
 }
 
 function Pantalla({ children }) {

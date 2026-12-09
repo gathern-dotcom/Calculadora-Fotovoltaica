@@ -1,11 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { supabase } from '../lib/supabase';
-import { apiFetch } from '../lib/api';
 import { hoyBogota } from '../lib/fechas';
-import { subirFoto, borrarFoto, urlsFirmadas } from '../lib/fotos';
+import { borrarFoto, urlsFirmadas, comprimirImagen } from '../lib/fotos';
+import {
+  borrarFotoLocal,
+  encolarFoto,
+  guardarVisitaLocal,
+  leerFotoLocal,
+  leerVisitaLocal,
+  sincronizarVisita,
+  sinRed,
+  conTiempo
+} from '../lib/sincronizacion';
+import FirmaCliente from './FirmaCliente';
 import {
   CHECKLIST,
   DATOS_SITIO,
@@ -15,176 +24,176 @@ import {
   cargaDesdeEquipo,
   cargaVacia,
   pendientesParaEnviar,
+  requiereFirma,
   resultadoSugerido,
   resumenCargas
 } from '../lib/visita';
 
-const CAMPOS_GUARDABLES = [
-  'fecha_visita',
-  'tecnico_nombre',
-  'checklist',
-  'cargas',
-  'datos_sitio',
-  'adecuaciones',
-  'fotos',
-  'concepto',
-  'observaciones'
-];
 
 const n = (v, d = 0) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d });
-const claveLocal = id => `visita-borrador-${id}`;
 
 export default function VisitaForm({ proyectoId, perfil, salir }) {
   const [proyecto, setProyecto] = useState(null);
   const [visita, setVisita] = useState(null);
   const [error, setError] = useState(null);
-  const [guardado, setGuardado] = useState({ estado: 'ok', texto: '' });
-  const [respaldoLocal, setRespaldoLocal] = useState(null);
+  const [sync, setSync] = useState({ estado: 'ok', texto: '' });
+  const [sinSenal, setSinSenal] = useState(false);
+  const [envioPendiente, setEnvioPendiente] = useState(false);
   const [envio, setEnvio] = useState(null);
   const [abierta, setAbierta] = useState('checklist');
   const [urls, setUrls] = useState({});
   const [subiendo, setSubiendo] = useState(null);
-  const sucio = useRef(false);
+  const visitaRef = useRef(null);
   const timer = useRef(null);
 
-  const puedeEditar =
-    visita &&
-    (visita.estado === 'borrador' ? ['infraestructura', 'preventa', 'admin'].includes(perfil.rol) : ['preventa', 'admin'].includes(perfil.rol));
-  const soloLectura = !puedeEditar;
+  const editable = v =>
+    v && (v.estado === 'borrador' ? ['infraestructura', 'preventa', 'admin'].includes(perfil.rol) : ['preventa', 'admin'].includes(perfil.rol));
+  const soloLectura = !editable(visita);
 
-  // ---------- Carga inicial ----------
+  // Refleja en pantalla el resultado de una sincronización sin perder lo que se esté editando
+  const aplicarSync = useCallback(
+    async res => {
+      const reg = await leerVisitaLocal(proyectoId);
+      setEnvioPendiente(Boolean(reg?.envioPendiente));
+      if (reg?.visita) {
+        setVisita(prev => {
+          if (!prev) return reg.visita;
+          const porLocal = Object.fromEntries((reg.visita.fotos || []).filter(f => f.localId).map(f => [f.localId, f]));
+          const fotos = (prev.fotos || []).map(f => (f.localId && porLocal[f.localId] && !porLocal[f.localId].local ? porLocal[f.localId] : f));
+          const nueva = { ...prev, id: reg.visita.id, estado: reg.visita.estado, enviada_en: reg.visita.enviada_en, actualizado_en: reg.visita.actualizado_en, fotos };
+          visitaRef.current = nueva;
+          return nueva;
+        });
+      }
+      if (res.ok) {
+        setSinSenal(false);
+        setSync(reg?.pendiente ? { estado: 'pendiente', texto: 'Cambios sin subir' } : { estado: 'ok', texto: 'Todo guardado' });
+      } else if (res.sinSenal) {
+        setSinSenal(true);
+        setSync({ estado: 'local', texto: 'Sin señal · en el celular' });
+      } else {
+        setSync({ estado: 'error', texto: res.mensaje || 'No se pudo subir' });
+      }
+      return res;
+    },
+    [proyectoId]
+  );
+
+  const sincronizar = useCallback(async () => {
+    clearTimeout(timer.current);
+    setSync(s => (s.estado === 'local' ? s : { estado: 'guardando', texto: 'Subiendo…' }));
+    return aplicarSync(await sincronizarVisita(proyectoId));
+  }, [proyectoId, aplicarSync]);
+
+  // ---------- Carga: primero internet; sin señal, lo guardado en el celular ----------
   useEffect(() => {
     (async () => {
-      const { data: p, error: e1 } = await supabase
-        .from('proyectos')
-        .select('id, cliente, telefono, cedula, niu, ubicacion, kit_recomendado, equipos, notas_seguimiento, estado, resultados')
-        .eq('id', proyectoId)
-        .maybeSingle();
-      if (e1 || !p) {
-        setError(e1?.message || 'No se encontró el proyecto.');
+      const reg = await leerVisitaLocal(proyectoId).catch(() => null);
+      let p = null;
+      let vServidor = null;
+      let conSenal = true;
+      try {
+        if (perfil.sinSenal || sinRed()) throw new TypeError('sin señal');
+        const r1 = await conTiempo(
+          supabase
+            .from('proyectos')
+            .select('id, cliente, telefono, cedula, niu, ubicacion, kit_recomendado, equipos, notas_seguimiento, estado')
+            .eq('id', proyectoId)
+            .maybeSingle(),
+          reg?.proyecto ? 8000 : 20000
+        );
+        if (r1.error) throw r1.error;
+        p = r1.data;
+        const r2 = await conTiempo(supabase.from('visitas').select('*').eq('proyecto_id', proyectoId).maybeSingle(), 12000);
+        if (r2.error) throw r2.error;
+        vServidor = r2.data;
+      } catch {
+        conSenal = false;
+      }
+
+      if (!conSenal) {
+        if (!reg?.proyecto) {
+          setError('Sin señal, y esta visita no está guardada en el celular. Ábrela con señal o usa "Preparar para trabajar sin señal" en la lista de visitas.');
+          return;
+        }
+        p = reg.proyecto;
+        setSinSenal(true);
+        setSync({ estado: 'local', texto: 'Sin señal · en el celular' });
+      } else if (!p) {
+        setError('No se encontró el proyecto.');
         return;
       }
       setProyecto(p);
 
-      const { data: v, error: e2 } = await supabase.from('visitas').select('*').eq('proyecto_id', proyectoId).maybeSingle();
-      if (e2) {
-        setError(e2.message);
-        return;
-      }
-      const base = v || {
-        id: null,
-        proyecto_id: proyectoId,
-        estado: 'borrador',
-        tecnico_nombre: perfil.nombre || perfil.email,
-        fecha_visita: hoyBogota(),
-        checklist: {},
-        cargas: (Array.isArray(p.equipos) ? p.equipos : []).map(cargaDesdeEquipo),
-        datos_sitio: {},
-        adecuaciones: [],
-        fotos: [],
-        concepto: null,
-        observaciones: ''
-      };
-      setVisita(base);
-
-      // ¿Quedaron cambios en este celular que no alcanzaron a subir?
-      try {
-        const local = JSON.parse(localStorage.getItem(claveLocal(proyectoId)) || 'null');
-        const servidor = v?.actualizado_en ? Date.parse(v.actualizado_en) : 0;
-        if (local && base.estado === 'borrador' && local.guardadoEn > servidor) setRespaldoLocal(local);
-      } catch {
-        /* almacenamiento no disponible */
-      }
+      const conCambiosLocales = reg?.pendiente || reg?.envioPendiente;
+      const v =
+        (conCambiosLocales ? reg.visita : null) ||
+        vServidor ||
+        reg?.visita || {
+          id: null,
+          proyecto_id: proyectoId,
+          estado: 'borrador',
+          tecnico_nombre: perfil.nombre || perfil.email,
+          fecha_visita: hoyBogota(),
+          checklist: {},
+          cargas: (Array.isArray(p.equipos) ? p.equipos : []).map(cargaDesdeEquipo),
+          datos_sitio: {},
+          adecuaciones: [],
+          fotos: [],
+          firma: null,
+          concepto: null,
+          observaciones: ''
+        };
+      visitaRef.current = v;
+      setVisita(v);
+      setEnvioPendiente(Boolean(reg?.envioPendiente));
+      await guardarVisitaLocal(proyectoId, { proyecto: p, visita: v });
+      if (reg?.errorEnvio) setEnvio({ estado: 'error', texto: reg.errorEnvio, pendientes: reg.pendientesEnvio });
+      if (conSenal && conCambiosLocales) sincronizar();
     })();
-  }, [proyectoId, perfil.nombre, perfil.email]);
+  }, [proyectoId, perfil.nombre, perfil.email, perfil.sinSenal]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---------- Fotos: enlaces temporales ----------
-  const pathsFotos = (visita?.fotos || []).map(f => f.path).join('|');
+  // Cuando vuelve la señal (lo detecta RegistrarSW), se refleja en pantalla
   useEffect(() => {
-    const paths = pathsFotos ? pathsFotos.split('|') : [];
-    const faltan = paths.filter(p => !urls[p]);
-    if (!faltan.length) return;
-    urlsFirmadas(faltan)
-      .then(nuevas => setUrls(prev => ({ ...prev, ...nuevas })))
-      .catch(() => {});
-  }, [pathsFotos]); // eslint-disable-line react-hooks/exhaustive-deps
+    const alSincronizar = () => aplicarSync({ ok: true });
+    window.addEventListener('sinergy-sincronizado', alSincronizar);
+    return () => window.removeEventListener('sinergy-sincronizado', alSincronizar);
+  }, [aplicarSync]);
 
-  // ---------- Guardado ----------
-  const guardar = useCallback(
-    async (v = visita) => {
-      if (!v || soloLectura) return v;
-      clearTimeout(timer.current);
-      setGuardado({ estado: 'guardando', texto: 'Guardando…' });
-      const datos = Object.fromEntries(CAMPOS_GUARDABLES.map(k => [k, v[k]]));
-      try {
-        let res;
-        if (v.id) {
-          res = await supabase.from('visitas').update(datos).eq('id', v.id).select('id, actualizado_en').single();
-        } else {
-          res = await supabase
-            .from('visitas')
-            .insert({ ...datos, proyecto_id: proyectoId })
-            .select('id, actualizado_en')
-            .single();
-          // Otro guardado ya creó la visita (doble toque o autoguardado): se actualiza esa
-          if (res.error?.code === '23505') {
-            res = await supabase.from('visitas').update(datos).eq('proyecto_id', proyectoId).select('id, actualizado_en').single();
-          }
-        }
-        if (res.error) throw res.error;
-        sucio.current = false;
-        const actualizada = { ...v, id: res.data.id, actualizado_en: res.data.actualizado_en };
-        setVisita(prev => ({ ...prev, id: res.data.id, actualizado_en: res.data.actualizado_en }));
-        try {
-          localStorage.removeItem(claveLocal(proyectoId));
-        } catch {
-          /* sin almacenamiento */
-        }
-        setGuardado({ estado: 'ok', texto: 'Guardado' });
-        return actualizada;
-      } catch (err) {
-        setGuardado({ estado: 'error', texto: navigator.onLine === false ? 'Sin señal: guardado en este celular' : `No se pudo guardar: ${err.message}` });
-        return null;
-      }
-    },
-    [visita, soloLectura, proyectoId]
-  );
+  // ---------- Miniaturas: fotos en cola desde el celular, fotos subidas con enlace temporal ----------
+  const clavesFotos = (visita?.fotos || []).map(f => f.path || f.localId).join('|');
+  useEffect(() => {
+    const fotos = visitaRef.current?.fotos || [];
+    const locales = fotos.filter(f => f.local && !urls[f.localId]);
+    locales.forEach(async f => {
+      const reg = await leerFotoLocal(f.localId);
+      if (reg?.blob) setUrls(prev => ({ ...prev, [f.localId]: URL.createObjectURL(reg.blob) }));
+    });
+    const remotas = fotos.filter(f => f.path && !urls[f.path]).map(f => f.path);
+    if (remotas.length && !sinSenal) {
+      urlsFirmadas(remotas)
+        .then(nuevas => setUrls(prev => ({ ...prev, ...nuevas })))
+        .catch(() => {});
+    }
+  }, [clavesFotos, sinSenal]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Cada cambio: respaldo inmediato en el celular y guardado en la nube a los 4 s
+  // Cada cambio: se guarda al instante en el celular y se sube a los 3 s
   const cambiar = useCallback(
     actualizar => {
-      setVisita(prev => {
-        const nueva = typeof actualizar === 'function' ? actualizar(prev) : { ...prev, ...actualizar };
-        try {
-          localStorage.setItem(claveLocal(proyectoId), JSON.stringify({ ...nueva, guardadoEn: Date.now() }));
-        } catch {
-          /* sin almacenamiento */
-        }
-        sucio.current = true;
+      const prev = visitaRef.current;
+      const nueva = typeof actualizar === 'function' ? actualizar(prev) : { ...prev, ...actualizar };
+      visitaRef.current = nueva;
+      setVisita(nueva);
+      setSync(s => (s.estado === 'local' ? s : { estado: 'pendiente', texto: 'Cambios sin subir' }));
+      guardarVisitaLocal(proyectoId, { visita: nueva, pendiente: true }, { edicion: true }).then(() => {
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => guardarRef.current(nueva), 4000);
-        return nueva;
+        timer.current = setTimeout(() => sincronizar(), 3000);
       });
-      setGuardado({ estado: 'pendiente', texto: 'Cambios sin guardar' });
     },
-    [proyectoId]
+    [proyectoId, sincronizar]
   );
-  const guardarRef = useRef(guardar);
-  guardarRef.current = guardar;
 
-  useEffect(() => {
-    const avisar = e => {
-      if (sucio.current) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
-    window.addEventListener('beforeunload', avisar);
-    return () => {
-      window.removeEventListener('beforeunload', avisar);
-      clearTimeout(timer.current);
-    };
-  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   // ---------- Derivados ----------
   const resumen = useMemo(() => resumenCargas(visita?.cargas), [visita?.cargas]);
@@ -202,56 +211,54 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
   const setAdec = (i, campo, valor) =>
     cambiar(v => ({ ...v, adecuaciones: v.adecuaciones.map((a, j) => (j === i ? { ...a, [campo]: valor } : a)) }));
 
-  const agregarFoto = async (categoria, file) => {
-    if (!file) return;
+  const agregarFotos = async (categoria, files) => {
+    const lista = Array.from(files || []);
+    if (!lista.length) return;
     setSubiendo(categoria);
     try {
-      const foto = await subirFoto(proyectoId, categoria, file);
-      const conFoto = { ...visita, fotos: [...(visita.fotos || []), foto] };
-      setVisita(conFoto);
-      await guardar(conFoto);
+      const nuevas = [];
+      for (const file of lista) {
+        const blob = await comprimirImagen(file);
+        nuevas.push(await encolarFoto(proyectoId, categoria, blob));
+      }
+      cambiar(v => ({ ...v, fotos: [...(v.fotos || []), ...nuevas] }));
     } catch (err) {
-      alert('No se pudo subir la foto: ' + err.message);
+      alert('No se pudo guardar la foto en el celular: ' + err.message);
     } finally {
       setSubiendo(null);
     }
   };
 
-  const quitarFoto = async path => {
+  const quitarFoto = async foto => {
     if (!confirm('¿Eliminar esta foto?')) return;
-    try {
-      await borrarFoto(path);
-      const sinFoto = { ...visita, fotos: visita.fotos.filter(f => f.path !== path) };
-      setVisita(sinFoto);
-      await guardar(sinFoto);
-    } catch (err) {
-      alert('No se pudo eliminar: ' + err.message);
+    if (foto.local) await borrarFotoLocal(foto.localId);
+    else if (foto.path) await borrarFoto(foto.path).catch(() => null); // sin señal queda el archivo, pero sin referencia
+    cambiar(v => ({ ...v, fotos: v.fotos.filter(f => (f.localId || f.path) !== (foto.localId || foto.path)) }));
+  };
+
+  const guardarFirma = async (blob, datos) => {
+    const anteriores = (visitaRef.current.fotos || []).filter(f => f.categoria === 'firma_cliente');
+    for (const f of anteriores) {
+      if (f.local) await borrarFotoLocal(f.localId);
+      else if (f.path) await borrarFoto(f.path).catch(() => null);
     }
+    const foto = await encolarFoto(proyectoId, 'firma_cliente', blob);
+    cambiar(v => ({
+      ...v,
+      firma: { ...datos, firmado_en: new Date().toISOString() },
+      fotos: [...(v.fotos || []).filter(f => f.categoria !== 'firma_cliente'), foto]
+    }));
   };
 
   const enviar = async () => {
     setEnvio({ estado: 'enviando' });
-    const guardada = await guardar(visita);
-    if (!guardada?.id) {
-      setEnvio({ estado: 'error', texto: 'Primero hay que guardar la visita. Revisa la señal e intenta de nuevo.' });
-      return;
-    }
-    try {
-      const res = await apiFetch('/api/visita/enviar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitaId: guardada.id })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setEnvio({ estado: 'error', texto: data.error, pendientes: data.pendientes });
-        return;
-      }
-      setVisita(v => ({ ...v, estado: 'enviada', resumen_cargas: resumen, resultado_sugerido: sugerido }));
-      setEnvio({ estado: 'ok', texto: data.message });
-    } catch (err) {
-      setEnvio({ estado: 'error', texto: err.message });
-    }
+    clearTimeout(timer.current);
+    await guardarVisitaLocal(proyectoId, { visita: visitaRef.current, pendiente: true, envioPendiente: true, errorEnvio: null }, { edicion: true });
+    setEnvioPendiente(true);
+    const res = await sincronizar();
+    if (res.enviada) setEnvio({ estado: 'ok', texto: res.mensaje });
+    else if (res.sinSenal) setEnvio({ estado: 'cola', texto: 'Sin señal: la visita quedó lista y se enviará sola cuando el celular tenga internet.' });
+    else setEnvio({ estado: 'error', texto: res.mensaje, pendientes: res.pendientes });
   };
 
   const respondidos = Object.values(visita.checklist || {}).filter(x => x?.cumple).length;
@@ -263,8 +270,8 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
   return (
     <Marco
       salir={salir}
-      estadoGuardado={soloLectura ? null : guardado}
-      onGuardar={soloLectura ? null : () => guardar()}
+      estadoGuardado={soloLectura && !sinSenal ? null : sync}
+      onGuardar={soloLectura ? null : () => sincronizar()}
     >
       {/* Datos del proyecto */}
       <div className="bg-white border border-border rounded-xl p-4">
@@ -278,7 +285,7 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
               visita.estado === 'enviada' ? 'bg-green-50 text-brand-success border-green-200' : 'bg-blue-50 text-brand-blue border-blue-200'
             }`}
           >
-            {visita.estado === 'enviada' ? 'Enviada' : 'Borrador'}
+            {visita.estado === 'enviada' ? 'Enviada' : envioPendiente ? 'Por enviar' : 'Borrador'}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-brand-text mt-3">
@@ -304,32 +311,9 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
         </div>
       </div>
 
-      {respaldoLocal && (
+      {sinSenal && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
-          Hay cambios en este celular que no alcanzaron a subir.
-          <div className="flex gap-3 mt-2">
-            <button
-              type="button"
-              className="font-bold text-brand-blue"
-              onClick={() => {
-                const { guardadoEn, ...datos } = respaldoLocal; // eslint-disable-line no-unused-vars
-                setRespaldoLocal(null);
-                cambiar({ ...datos, id: visita.id, estado: visita.estado });
-              }}
-            >
-              Recuperarlos
-            </button>
-            <button
-              type="button"
-              className="font-semibold text-brand-muted"
-              onClick={() => {
-                localStorage.removeItem(claveLocal(proyectoId));
-                setRespaldoLocal(null);
-              }}
-            >
-              Descartar
-            </button>
-          </div>
+          Estás trabajando sin señal. Todo se guarda en este celular y se sube solo cuando vuelva el internet. No borres los datos del navegador ni desinstales la app hasta que diga &quot;Todo guardado&quot;.
         </div>
       )}
 
@@ -547,46 +531,73 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
                     {f.opcional && <span className="text-brand-muted text-xs"> (si aplica)</span>}
                   </span>
                   {!soloLectura && (
-                    <label className={`text-xs font-bold px-3 py-2 rounded-lg border ${subiendo === f.key ? 'text-brand-muted border-border' : 'text-brand-blue border-brand-blue'}`}>
-                      {subiendo === f.key ? 'Subiendo…' : '📷 Agregar'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        disabled={Boolean(subiendo)}
-                        onChange={e => {
-                          agregarFoto(f.key, e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
+                    <div className="flex gap-1.5">
+                      <label className={`text-xs font-bold px-2.5 py-2 rounded-lg border ${subiendo === f.key ? 'text-brand-muted border-border' : 'text-brand-blue border-brand-blue'}`}>
+                        {subiendo === f.key ? 'Guardando…' : '📷 Cámara'}
+                        <input type="file" accept="image/*" capture="environment" className="hidden" disabled={Boolean(subiendo)} onChange={e => { agregarFotos(f.key, e.target.files); e.target.value = ''; }} />
+                      </label>
+                      <label className="text-xs font-bold px-2.5 py-2 rounded-lg border text-brand-blue border-brand-blue">
+                        🖼️ Galería
+                        <input type="file" accept="image/*" multiple className="hidden" disabled={Boolean(subiendo)} onChange={e => { agregarFotos(f.key, e.target.files); e.target.value = ''; }} />
+                      </label>
+                    </div>
                   )}
                 </div>
                 {deEsta.length > 0 && (
                   <div className="flex gap-2 mt-2 overflow-x-auto">
-                    {deEsta.map(foto => (
-                      <div key={foto.path} className="relative shrink-0">
-                        {urls[foto.path] ? (
-                          <a href={urls[foto.path]} target="_blank" rel="noreferrer">
-                            <img src={urls[foto.path]} alt={f.label} className="w-24 h-24 object-cover rounded-lg border border-border" />
+                    {deEsta.map(foto => {
+                      const src = urls[foto.local ? foto.localId : foto.path];
+                      return (
+                      <div key={foto.localId || foto.path} className="relative shrink-0">
+                        {src ? (
+                          <a href={src} target="_blank" rel="noreferrer">
+                            <img src={src} alt={f.label} className="w-24 h-24 object-cover rounded-lg border border-border" />
                           </a>
                         ) : (
-                          <div className="w-24 h-24 rounded-lg bg-brand-panel border border-border" />
+                          <div className="w-24 h-24 rounded-lg bg-brand-panel border border-border flex items-center justify-center text-[10px] text-brand-muted text-center p-1">
+                            {foto.local ? 'En el celular' : 'Subida ✓'}
+                          </div>
+                        )}
+                        {foto.local && (
+                          <span className="absolute bottom-1 left-1 bg-amber-500 text-white text-[9px] font-bold px-1 rounded">Por subir</span>
                         )}
                         {!soloLectura && (
-                          <button type="button" onClick={() => quitarFoto(foto.path)} className="absolute -top-2 -right-2 bg-white border border-border rounded-full w-6 h-6 text-xs text-brand-danger" aria-label="Eliminar foto">
+                          <button type="button" onClick={() => quitarFoto(foto)} className="absolute -top-2 -right-2 bg-white border border-border rounded-full w-6 h-6 text-xs text-brand-danger" aria-label="Eliminar foto">
                             ✕
                           </button>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
+      </Seccion>
+
+      {/* Firma del cliente */}
+      <Seccion
+        id="firma"
+        abierta={abierta}
+        setAbierta={setAbierta}
+        titulo={`5b. Firma del cliente${requiereFirma(visita) ? '' : ' (opcional)'}`}
+        progreso={visita.firma?.nombre && visita.fotos.some(x => x.categoria === 'firma_cliente') ? 'Firmada' : 'Pendiente'}
+        completa={!requiereFirma(visita) || Boolean(visita.firma?.nombre && visita.fotos.some(x => x.categoria === 'firma_cliente'))}
+      >
+        <FirmaCliente
+          disabled={soloLectura}
+          adecuaciones={adecuacionesActivas}
+          firma={visita.firma}
+          imagen={(() => {
+            const f = visita.fotos.find(x => x.categoria === 'firma_cliente');
+            return f ? urls[f.local ? f.localId : f.path] : null;
+          })()}
+          nombreSugerido={proyecto.cliente}
+          cedulaSugerida={proyecto.cedula}
+          onGuardar={guardarFirma}
+        />
       </Seccion>
 
       {/* 6. Concepto */}
@@ -615,7 +626,7 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
       </Seccion>
 
       {/* Envío */}
-      {visita.estado === 'borrador' && !soloLectura && (
+      {visita.estado === 'borrador' && !soloLectura && envio?.estado !== 'cola' && (
         <div className="bg-white border border-border rounded-xl p-4">
           {pendientes.length > 0 ? (
             <>
@@ -641,11 +652,16 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
             onClick={enviar}
             className="w-full mt-3 bg-brand-blue disabled:bg-gray-300 text-white font-bold py-3 rounded-xl"
           >
-            {envio?.estado === 'enviando' ? 'Enviando…' : 'Enviar a Preventa'}
+            {envio?.estado === 'enviando' ? 'Enviando…' : envioPendiente ? 'Reintentar envío' : 'Enviar a Preventa'}
           </button>
         </div>
       )}
       {envio?.estado === 'ok' && <div className="bg-green-50 border border-green-200 text-brand-success rounded-xl p-4 text-sm font-semibold">{envio.texto}</div>}
+      {(envio?.estado === 'cola' || (envioPendiente && !envio)) && visita.estado !== 'enviada' && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-sm font-semibold">
+          {envio?.texto || 'La visita quedó lista y se enviará sola cuando el celular tenga internet.'}
+        </div>
+      )}
       {visita.estado === 'enviada' && !envio && (
         <p className="text-xs text-brand-muted text-center">
           Visita enviada a Preventa{visita.enviada_en ? ` el ${new Date(visita.enviada_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}` : ''}.
@@ -659,18 +675,18 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
 const INPUT = 'w-full border border-border rounded-lg px-3 py-2 text-sm bg-white disabled:bg-brand-panel focus:outline-none focus:border-brand-blue';
 
 function Marco({ children, salir, estadoGuardado, onGuardar }) {
-  const colores = { ok: 'text-brand-success', guardando: 'text-brand-muted', pendiente: 'text-amber-600', error: 'text-brand-danger' };
+  const colores = { ok: 'text-brand-success', guardando: 'text-brand-muted', pendiente: 'text-amber-600', local: 'text-amber-700', error: 'text-brand-danger' };
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-10">
       <header className="bg-white border-b border-border px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-10">
-        <Link href="/visitas" className="text-sm font-semibold text-brand-blue">
+        <a href="/visitas" className="text-sm font-semibold text-brand-blue">
           ← Visitas
-        </Link>
+        </a>
         <div className="flex items-center gap-3 text-xs">
           {estadoGuardado?.texto && <span className={colores[estadoGuardado.estado]}>{estadoGuardado.texto}</span>}
           {onGuardar && (
             <button type="button" onClick={onGuardar} className="bg-brand-blue text-white font-semibold rounded-lg px-3 py-1.5">
-              Guardar
+              Subir
             </button>
           )}
           <button type="button" onClick={salir} className="text-brand-muted font-semibold">
