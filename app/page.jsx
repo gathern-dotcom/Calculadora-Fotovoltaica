@@ -96,7 +96,21 @@ function CatalogoView() {
 }
 
 export default function Home() {
-  return <AuthGate>{({ perfil, salir }) => <DimensionadorApp perfil={perfil} salir={salir} />}</AuthGate>;
+  return (
+    <AuthGate>
+      {({ perfil, salir }) =>
+        perfil.rol === 'infraestructura' ? <IrAVisitas /> : <DimensionadorApp perfil={perfil} salir={salir} />
+      }
+    </AuthGate>
+  );
+}
+
+// Infraestructura trabaja en la vista de visitas de campo
+function IrAVisitas() {
+  useEffect(() => {
+    window.location.replace('/visitas');
+  }, []);
+  return null;
 }
 
 function DimensionadorApp({ perfil, salir }) {
