@@ -2,26 +2,25 @@
 
 import { useState } from 'react';
 import { fmt } from '../lib/solar-engine';
+import { apiFetch } from '../lib/api';
 
-export default function ViabilityModal({ isOpen, onClose, projectData }) {
-  const [emailDestino, setEmailDestino] = useState('ingenieria@sinergysoluciones.com');
+// Solicitud de viabilidad: guarda el proyecto si hace falta, lo pasa a estado
+// "viabilidad" y avisa al grupo de Telegram (y por correo si está configurado).
+export default function ViabilityModal({ isOpen, onClose, projectData, onEnsureSaved, onSent }) {
+  const [emailDestino, setEmailDestino] = useState('');
   const [comentarios, setComentarios] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState(null);
 
   if (!isOpen) return null;
 
-  const {
-    cliente,
-    telefono,
-    cedula,
-    niu,
-    ubicacion,
-    calculo,
-    kitResult,
-    projectTotals,
-    appliances
-  } = projectData;
+  const { cliente, ubicacion, calculo, kitResult, proyectoId } = projectData;
+
+  const cerrar = () => {
+    setStatus(null);
+    setComentarios('');
+    onClose();
+  };
 
   const handleSendViability = async e => {
     e.preventDefault();
@@ -29,127 +28,99 @@ export default function ViabilityModal({ isOpen, onClose, projectData }) {
     setStatus(null);
 
     try {
-      const payload = {
-        cliente,
-        telefono,
-        cedula,
-        niu,
-        ubicacion,
-        emailDestino,
-        comentarios,
-        kitRecomendado: kitResult?.kit ? `${kitResult.kit.id} — ${kitResult.kit.nombre}` : null,
-        consumoDiarioWh: calculo?.dailyWh || 0,
-        potenciaFvWp: calculo?.fvPowerNeeded || 0,
-        numPaneles: calculo?.numPaneles || 0,
-        numBaterias: calculo?.numBatteries || 0,
-        inversorW: calculo?.inverterW || 0,
-        precioTotal: projectTotals?.precioVentaTotal || 0,
-        equipos: appliances
-      };
+      // El aviso se arma con lo que quedó guardado: primero se guarda
+      const id = await onEnsureSaved();
+      if (!id) throw new Error('No se pudo guardar el proyecto.');
 
-      const res = await fetch('/api/solicitar-viabilidad', {
+      const res = await apiFetch('/api/solicitar-viabilidad', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ proyectoId: id, comentarios, emailDestino: emailDestino.trim() || undefined })
       });
-
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al enviar la solicitud.');
 
-      setStatus({
-        type: 'success',
-        message: data.message || '✓ Solicitud de viabilidad enviada a ingeniería exitosamente.'
-      });
+      setStatus({ type: data.telegram?.enviado || data.correo?.enviado ? 'success' : 'warning', message: data.message });
+      onSent?.();
     } catch (err) {
-      setStatus({
-        type: 'danger',
-        message: 'Error: ' + err.message
-      });
+      setStatus({ type: 'danger', message: 'Error: ' + err.message });
     } finally {
       setLoading(false);
     }
   };
 
+  const estilos = {
+    success: 'bg-green-50 text-brand-success border border-green-200',
+    warning: 'bg-amber-50 text-amber-700 border border-amber-200',
+    danger: 'bg-red-50 text-brand-danger border border-red-200'
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative my-8">
         <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-          <h3 className="text-base font-bold text-brand-blue">
-            ✉ Solicitar Viabilidad Técnica por Correo
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-brand-muted hover:text-brand-danger text-xl font-bold px-2"
-          >
+          <h3 className="text-base font-bold text-brand-blue m-0">Solicitar viabilidad técnica</h3>
+          <button type="button" onClick={cerrar} className="text-brand-muted hover:text-brand-danger text-xl font-bold px-2">
             ✕
           </button>
         </div>
 
         <form onSubmit={handleSendViability} className="space-y-4 text-xs">
           <div className="bg-blue-50/60 border border-blue-100 rounded-lg p-3 text-brand-text">
-            <span className="font-bold text-brand-blue block mb-1">Resumen del Proyecto:</span>
+            <span className="font-bold text-brand-blue block mb-1">Prediseño que verá Infraestructura</span>
             <p className="m-0">
-              <strong>Cliente:</strong> {cliente || 'Sin nombre'} ({ubicacion || 'Sin ubicación'})<br />
-              <strong>Sistema:</strong> {kitResult?.kit ? kitResult.kit.nombre : 'Sistema Optimizado'}<br />
-              <strong>Capacidad:</strong> {calculo?.numPaneles} paneles ({fmt(calculo?.fvPowerNeeded)} Wp) · {calculo?.numBatteries} bat. · Inversor {calculo?.inverterW}W<br />
-              <strong>Inversión Total:</strong> ${fmt(projectTotals?.precioVentaTotal || 0)} COP
+              <strong>Cliente:</strong> {cliente || 'Sin nombre'} ({ubicacion || 'sin ubicación'})<br />
+              <strong>Kit:</strong> {kitResult?.kit ? kitResult.kit.nombre : 'A la medida'}<br />
+              <strong>Sistema:</strong> {calculo?.numPaneles} paneles · {calculo?.numBatteries} baterías · inversor {fmt(calculo?.inverterW)} W
+            </p>
+            <p className="m-0 mt-2 text-brand-muted">
+              {proyectoId
+                ? 'Se guardarán los cambios actuales del proyecto antes de enviar.'
+                : 'El proyecto aún no está guardado: se guardará al enviar.'}
             </p>
           </div>
 
           <div>
             <label className="block font-semibold text-brand-text mb-1">
-              Correo del Área de Ingeniería / Evaluador:
+              Observaciones para la visita (acceso, techo, red cercana…)
+            </label>
+            <textarea
+              rows="3"
+              placeholder="Ej.: techo de teja de barro a 6 m, la bomba está a 40 m de la casa, el cliente solo está en la tarde…"
+              value={comentarios}
+              onChange={e => setComentarios(e.target.value)}
+              className="w-full bg-brand-panel border border-border rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-brand-blue"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-brand-text mb-1">
+              Copia por correo (opcional)
             </label>
             <input
               type="email"
-              required
+              placeholder="Vacío = correo de ingeniería configurado en Vercel"
               value={emailDestino}
               onChange={e => setEmailDestino(e.target.value)}
               className="w-full bg-brand-panel border border-border rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-brand-blue"
             />
           </div>
 
-          <div>
-            <label className="block font-semibold text-brand-text mb-1">
-              Observaciones adicionales / Condiciones del sitio:
-            </label>
-            <textarea
-              rows="3"
-              placeholder="Ej: Techo de teja de barro a 6 metros de altura, distancia de acometida a baterías de 15 metros, disponibilidad de red eléctrica cercana..."
-              value={comentarios}
-              onChange={e => setComentarios(e.target.value)}
-              className="w-full bg-brand-panel border border-border rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-brand-blue resize-vertical"
-            />
-          </div>
-
-          {status && (
-            <div
-              className={`p-3 rounded-lg text-xs font-semibold ${
-                status.type === 'success'
-                  ? 'bg-green-50 text-brand-success border border-green-200'
-                  : 'bg-red-50 text-brand-danger border border-red-200'
-              }`}
-            >
-              {status.message}
-            </div>
-          )}
+          {status && <div className={`p-3 rounded-lg text-xs font-semibold ${estilos[status.type]}`}>{status.message}</div>}
 
           <div className="flex gap-3 justify-end pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-brand-muted hover:text-brand-text"
-            >
-              Cancelar
+            <button type="button" onClick={cerrar} className="px-4 py-2 text-xs font-semibold text-brand-muted hover:text-brand-text">
+              {status?.type === 'success' || status?.type === 'warning' ? 'Cerrar' : 'Cancelar'}
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-5 py-2.5 bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold rounded-lg transition-all shadow-sm flex items-center gap-2"
-            >
-              {loading ? 'Enviando correo…' : '✉ Enviar a Ingeniería'}
-            </button>
+            {!(status?.type === 'success' || status?.type === 'warning') && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-5 py-2.5 bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold rounded-lg shadow-sm"
+              >
+                {loading ? 'Enviando…' : 'Solicitar viabilidad'}
+              </button>
+            )}
           </div>
         </form>
       </div>

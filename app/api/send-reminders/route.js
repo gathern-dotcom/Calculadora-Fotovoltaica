@@ -1,37 +1,32 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { requireUser, AuthError } from '../../../lib/supabase-server';
+import { hoyBogota } from '../../../lib/fechas';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-);
+export const dynamic = 'force-dynamic';
 
-export async function POST() {
+export async function POST(req) {
   try {
-    const hoyStr = new Date().toISOString().split('T')[0];
+    const { db } = await requireUser(req);
+    const hoyStr = hoyBogota();
 
-    // Consultar proyectos con fecha <= hoy y que no estén cerrados
-    const { data: pendientes, error } = await supabase
+    // Proyectos con contacto vencido o para hoy que no estén cerrados
+    const { data: pendientes, error } = await db
       .from('proyectos')
-      .select('*')
+      .select('id')
       .lte('fecha_proximo_contacto', hoyStr)
-      .not('estado', 'in', '("ganado","perdido")')
-      .order('fecha_proximo_contacto', { ascending: true });
+      .not('estado', 'in', '("ganado","perdido")');
 
     if (error) throw error;
 
-    if (!pendientes || pendientes.length === 0) {
-      return NextResponse.json({
-        message: 'No tienes clientes pendientes de seguimiento para hoy.',
-        count: 0
-      });
-    }
-
+    const count = pendientes?.length || 0;
     return NextResponse.json({
-      message: `Se identificaron ${pendientes.length} cliente(s) pendientes de seguimiento para hoy.`,
-      count: pendientes.length
+      message: count
+        ? `Se identificaron ${count} cliente(s) pendientes de seguimiento para hoy.`
+        : 'No tienes clientes pendientes de seguimiento para hoy.',
+      count
     });
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const status = err instanceof AuthError ? err.status : 500;
+    return NextResponse.json({ error: err.message }, { status });
   }
 }

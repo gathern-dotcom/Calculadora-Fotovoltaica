@@ -4,11 +4,22 @@
 // =========================================================================
 
 import { NextResponse } from 'next/server';
+import { requireUser, AuthError } from '../../../lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
   try {
+    // Solo usuarios con sesión: evita que terceros consuman las claves de IA
+    try {
+      await requireUser(req);
+    } catch (authErr) {
+      if (authErr instanceof AuthError) {
+        return NextResponse.json({ error: authErr.message }, { status: authErr.status });
+      }
+      throw authErr;
+    }
+
     const { text } = await req.json();
 
     if (!text || typeof text !== 'string' || !text.trim()) {

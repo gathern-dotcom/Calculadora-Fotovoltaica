@@ -6,6 +6,9 @@ import Header from '../components/Header';
 import DimensionadorTab from '../components/DimensionadorTab';
 import ParametrosTab from '../components/ParametrosTab';
 import ProyectosTab from '../components/ProyectosTab';
+import ViabilityModal from '../components/ViabilityModal';
+import AuthGate from '../components/AuthGate';
+import { sumarDiasBogota, hoyBogota } from '../lib/fechas';
 import { downloadCommercialCardPNG } from '../lib/generate-card';
 import {
   KITS,
@@ -93,6 +96,10 @@ function CatalogoView() {
 }
 
 export default function Home() {
+  return <AuthGate>{({ perfil, salir }) => <DimensionadorApp perfil={perfil} salir={salir} />}</AuthGate>;
+}
+
+function DimensionadorApp({ perfil, salir }) {
   // Pestaña activa: 'dimensionador' | 'catalogo' | 'parametros' | 'proyectos'
   const [activeTab, setActiveTab] = useState('dimensionador');
 
@@ -135,6 +142,11 @@ export default function Home() {
   const [proyectos, setProyectos] = useState([]);
   const [loadingProyectos, setLoadingProyectos] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
+
+  // Proyecto abierto (null = nuevo, aún sin guardar)
+  const [proyectoId, setProyectoId] = useState(null);
+  const [viabilityOpen, setViabilityOpen] = useState(false);
+  const puedeBorrar = perfil?.rol === 'preventa' || perfil?.rol === 'admin';
 
   // =========================================================================
   // MOTOR DE CÁLCULO EN TIEMPO REAL (REACTIVO Y BLINDADO TÉCNICAMENTE)
@@ -338,6 +350,8 @@ export default function Home() {
     fetchProyectos();
   }, []);
 
+  // Guarda el proyecto abierto: lo crea si es nuevo o actualiza el existente.
+  // Devuelve el id del proyecto (o null si falló).
   const handleSaveCloud = async () => {
     setSaveStatus({ type: 'muted', message: 'Guardando proyecto en Supabase…' });
 
@@ -348,9 +362,6 @@ export default function Home() {
         cedula: projectMeta.cedula || null,
         niu: projectMeta.niu || null,
         ubicacion: projectMeta.ubicacion || null,
-        estado: 'cotizado',
-        fecha_proximo_contacto: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
-        notas_seguimiento: '',
         parametros: {
           ...siteParams,
           voltage: calculationData.calculo.voltage,
@@ -379,13 +390,35 @@ export default function Home() {
         precio_final: calculationData.kitResult?.pricing?.precioContado || calculationData.kitResult?.pricing?.precioFinal || null
       };
 
-      const { error } = await supabase.from('proyectos').insert(payload);
-      if (error) throw error;
+      let id = proyectoId;
+      if (id) {
+        const { error } = await supabase.from('proyectos').update(payload).eq('id', id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('proyectos')
+          .insert({
+            ...payload,
+            estado: 'cotizado',
+            fecha_proximo_contacto: sumarDiasBogota(3),
+            notas_seguimiento: ''
+          })
+          .select('id')
+          .single();
+        if (error) throw error;
+        id = data.id;
+        setProyectoId(id);
+      }
 
-      setSaveStatus({ type: 'success', message: '✓ Proyecto guardado exitosamente en Supabase con seguimiento activo.' });
+      setSaveStatus({
+        type: 'success',
+        message: proyectoId ? '✓ Cambios guardados en el proyecto.' : '✓ Proyecto guardado con seguimiento activo.'
+      });
       fetchProyectos();
+      return id;
     } catch (err) {
       setSaveStatus({ type: 'danger', message: 'Error al guardar en Supabase: ' + err.message });
+      return null;
     }
   };
 
@@ -412,16 +445,23 @@ export default function Home() {
       niu: project.niu || '',
       ubicacion: project.ubicacion || ''
     });
+    setProyectoId(project.id);
+    setSaveStatus(null);
     setActiveTab('dimensionador');
     alert(`✓ Proyecto cargado: ${project.cliente || 'Sin nombre'}`);
   };
 
   const handleDeleteProject = async id => {
+    if (!puedeBorrar) {
+      alert('Solo Preventa o un administrador pueden eliminar proyectos.');
+      return;
+    }
     if (!confirm('¿Seguro que deseas eliminar este proyecto de la base de datos?')) return;
     try {
       const { error } = await supabase.from('proyectos').delete().eq('id', id);
       if (error) throw error;
       setProyectos(prev => prev.filter(p => p.id !== id));
+      if (id === proyectoId) setProyectoId(null);
     } catch (err) {
       alert('Error al eliminar proyecto: ' + err.message);
     }
@@ -444,7 +484,7 @@ export default function Home() {
 
     const clientName = projectMeta.cliente ? projectMeta.cliente : 'Sinergy';
     const cleanClient = clientName.split(' ').join('_');
-    const todayDate = new Date().toISOString().split('T')[0];
+    const todayDate = hoyBogota();
     a.download = 'Proyecto_FV_' + cleanClient + '_' + todayDate + '.json';
 
     a.click();
@@ -477,6 +517,7 @@ export default function Home() {
       ubicacion: ''
     });
     setSaveStatus(null);
+    setProyectoId(null);
   };
 
   // Descarga automática de la ficha comercial gráfica (PNG) y apertura de WhatsApp
@@ -513,9 +554,11 @@ export default function Home() {
   };
 
   const handleOpenViability = () => {
-    const nombre = projectMeta.cliente ? projectMeta.cliente : 'Cliente';
-    const kit = calculationData.kitResult?.kit?.nombre ? calculationData.kitResult.kit.nombre : 'Personalizado';
-    alert('✓ Solicitud de Viabilidad generada para ' + nombre + '. Kit: ' + kit + ' (' + calculationData.calculo.inverterW + 'W). Se enviará a verificación técnica.');
+    if (!projectMeta.cliente?.trim()) {
+      alert('Escribe al menos el nombre del cliente antes de solicitar la viabilidad.');
+      return;
+    }
+    setViabilityOpen(true);
   };
 
   return (
@@ -526,6 +569,23 @@ export default function Home() {
         setActiveTab={setActiveTab}
         projectMeta={projectMeta}
         setProjectMeta={setProjectMeta}
+        perfil={perfil}
+        onLogout={salir}
+        proyectoId={proyectoId}
+      />
+
+      <ViabilityModal
+        isOpen={viabilityOpen}
+        onClose={() => setViabilityOpen(false)}
+        onEnsureSaved={handleSaveCloud}
+        onSent={fetchProyectos}
+        projectData={{
+          cliente: projectMeta.cliente,
+          ubicacion: projectMeta.ubicacion,
+          calculo: calculationData.calculo,
+          kitResult: calculationData.kitResult,
+          proyectoId
+        }}
       />
 
       {/* ======================================================== */}
@@ -636,6 +696,8 @@ export default function Home() {
             onRefresh={fetchProyectos}
             onLoadProject={handleLoadProject}
             onDeleteProject={handleDeleteProject}
+            puedeBorrar={puedeBorrar}
+            perfil={perfil}
           />
         )}
       </div>

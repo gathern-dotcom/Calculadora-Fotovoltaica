@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { nombreRol } from './AuthGate';
 
-export default function Header({ projectMeta, setProjectMeta }) {
+export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, proyectoId }) {
   const [logoError, setLogoError] = useState(false);
 
   const handleChange = (field, value) => {
@@ -57,6 +58,14 @@ export default function Header({ projectMeta, setProjectMeta }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        <span
+          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded ${
+            proyectoId ? 'bg-green-50 text-brand-success' : 'bg-gray-100 text-brand-muted'
+          }`}
+          title={proyectoId ? 'Los cambios se guardan sobre este proyecto' : 'Proyecto nuevo, aún sin guardar'}
+        >
+          {proyectoId ? 'Proyecto guardado' : 'Proyecto nuevo'}
+        </span>
         <input
           type="text"
           placeholder="Nombre del cliente…"
@@ -93,6 +102,22 @@ export default function Header({ projectMeta, setProjectMeta }) {
           className="bg-transparent border-0 border-b border-dashed border-border px-1 py-1 text-sm font-mono text-brand-text focus:outline-none focus:border-brand-blue min-w-[150px]"
         />
       </div>
+
+      {perfil && (
+        <div className="flex items-center gap-3 text-xs border-l border-border pl-4">
+          <div className="text-right leading-tight">
+            <div className="font-semibold text-brand-text">{perfil.nombre || perfil.email}</div>
+            <div className="text-brand-muted">{nombreRol(perfil.rol)}</div>
+          </div>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="border border-border rounded-lg px-2.5 py-1.5 font-semibold text-brand-muted hover:text-brand-danger hover:border-brand-danger"
+          >
+            Salir
+          </button>
+        </div>
+      )}
     </header>
   );
 }

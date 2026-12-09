@@ -3,6 +3,8 @@
 import { useState, useMemo } from 'react';
 import { fmt } from '../lib/solar-engine';
 import { supabase } from '../lib/supabase';
+import { apiFetch } from '../lib/api';
+import { hoyBogota } from '../lib/fechas';
 
 const ESTADOS_PIPELINE = [
   { id: 'cotizado', label: '📋 Cotizados / Nuevos', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -18,7 +20,9 @@ export default function ProyectosTab({
   loadingProyectos = false,
   onRefresh,
   onLoadProject,
-  onDeleteProject
+  onDeleteProject,
+  puedeBorrar = false,
+  perfil = null
 }) {
   const [vista, setVista] = useState('pipeline'); // 'pipeline' | 'tabla'
   const [filtroTexto, setFiltroTexto] = useState('');
@@ -27,7 +31,7 @@ export default function ProyectosTab({
   const [mensajeCorreo, setMensajeCorreo] = useState(null);
 
   // Fecha actual local en formato YYYY-MM-DD
-  const hoyStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const hoyStr = useMemo(() => hoyBogota(), []);
 
   // Determinar urgencia del seguimiento
   const getSemaforo = (fecha, estado) => {
@@ -102,7 +106,7 @@ export default function ProyectosTab({
     setEnviandoCorreo(true);
     setMensajeCorreo(null);
     try {
-      const res = await fetch('/api/send-reminders', { method: 'POST' });
+      const res = await apiFetch('/api/send-reminders', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al enviar');
       setMensajeCorreo({ tipo: 'ok', texto: `✓ ${data.message}` });
@@ -115,6 +119,7 @@ export default function ProyectosTab({
 
   return (
     <div className="max-w-[1360px] mx-auto p-4 sm:p-7 space-y-6 font-sans">
+      {(perfil?.rol === 'preventa' || perfil?.rol === 'admin') && <TelegramSetup />}
       
       {/* ======================================================== */}
       {/* 1. BANNER INTELIGENTE DE SEGUIMIENTOS DEL DÍA            */}
@@ -350,14 +355,16 @@ export default function ProyectosTab({
                               >
                                 Abrir
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => onDeleteProject(p.id)}
-                                className="text-xs text-brand-danger hover:bg-red-50 p-1 rounded cursor-pointer"
-                                title="Eliminar proyecto"
-                              >
-                                ×
-                              </button>
+                              {puedeBorrar && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteProject(p.id)}
+                                  className="text-xs text-brand-danger hover:bg-red-50 p-1 rounded cursor-pointer"
+                                  title="Eliminar proyecto"
+                                >
+                                  ×
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -450,13 +457,15 @@ export default function ProyectosTab({
                         >
                           Abrir
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteProject(p.id)}
-                          className="text-xs text-brand-danger hover:bg-red-50 px-2 py-1 rounded cursor-pointer"
-                        >
-                          ×
-                        </button>
+                        {puedeBorrar && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteProject(p.id)}
+                            className="text-xs text-brand-danger hover:bg-red-50 px-2 py-1 rounded cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -467,5 +476,67 @@ export default function ProyectosTab({
         </div>
       )}
     </div>
+  );
+}
+
+
+// Ayuda de configuración del bot (solo preventa y admin): muestra los grupos
+// donde está el bot para copiar el ID en la variable TELEGRAM_CHAT_ID de Vercel.
+function TelegramSetup() {
+  const [info, setInfo] = useState(null);
+  const [abierto, setAbierto] = useState(false);
+  const [cargando, setCargando] = useState(false);
+
+  const consultar = async () => {
+    setCargando(true);
+    try {
+      const res = await apiFetch('/api/telegram/chat-id');
+      const data = await res.json();
+      setInfo(res.ok ? data : { error: data.error });
+    } catch (err) {
+      setInfo({ error: err.message });
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <details
+      className="bg-white border border-border rounded-lg p-3 text-xs"
+      open={abierto}
+      onToggle={e => setAbierto(e.currentTarget.open)}
+    >
+      <summary className="font-semibold text-brand-text cursor-pointer">Configurar avisos de Telegram</summary>
+      <ol className="mt-2 space-y-1 text-brand-muted pl-4 list-decimal">
+        <li>Agrega el bot al grupo y escribe en el grupo /start@NombreDelBot (los bots solo leen comandos en grupos).</li>
+        <li>Pulsa &quot;Buscar grupos&quot; y copia el ID del grupo.</li>
+        <li>En Vercel, crea la variable TELEGRAM_CHAT_ID con ese ID y vuelve a publicar.</li>
+      </ol>
+      <button
+        type="button"
+        onClick={consultar}
+        disabled={cargando}
+        className="mt-3 bg-brand-blue text-white font-semibold px-3 py-1.5 rounded-lg"
+      >
+        {cargando ? 'Buscando…' : 'Buscar grupos'}
+      </button>
+      {info?.error && <p className="mt-2 text-brand-danger">{info.error}</p>}
+      {info && !info.error && (
+        <div className="mt-2 space-y-1">
+          <p className="m-0">
+            Estado: {info.configurado ? `configurado (ID ${info.chatActual})` : 'falta TELEGRAM_CHAT_ID'}
+          </p>
+          {info.grupos.length === 0 ? (
+            <p className="m-0 text-brand-muted">No hay mensajes recientes de grupos. Escribe /start@NombreDelBot en el grupo y vuelve a buscar.</p>
+          ) : (
+            info.grupos.map(g => (
+              <p key={g.id} className="m-0 font-mono">
+                {g.titulo}: <strong>{g.id}</strong>
+              </p>
+            ))
+          )}
+        </div>
+      )}
+    </details>
   );
 }
