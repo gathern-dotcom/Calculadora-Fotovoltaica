@@ -105,6 +105,12 @@ export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, 
 
       {perfil && (
         <div className="flex items-center gap-3 text-xs border-l border-border pl-4">
+          <a
+            href="/visitas"
+            className="border border-brand-blue text-brand-blue rounded-lg px-2.5 py-1.5 font-semibold hover:bg-blue-50"
+          >
+            Visitas de campo
+          </a>
           <div className="text-right leading-tight">
             <div className="font-semibold text-brand-text">{perfil.nombre || perfil.email}</div>
             <div className="text-brand-muted">{nombreRol(perfil.rol)}</div>
