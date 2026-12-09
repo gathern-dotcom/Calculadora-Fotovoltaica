@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { apiFetch } from '../lib/api';
 import {
   fmt,
   hpToWatts,
@@ -133,7 +134,7 @@ export default function DimensionadorTab({
     setAiStatus({ type: 'muted', message: 'Analizando con IA…' });
 
     try {
-      const resp = await fetch('/api/analyze-equipment', {
+      const resp = await apiFetch('/api/analyze-equipment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: aiText })
