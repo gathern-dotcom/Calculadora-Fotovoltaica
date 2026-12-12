@@ -47,7 +47,8 @@ const entradaInicial = () => ({
   distancia: '',
   noches: 1,
   respaldoW: '',
-  respaldoHoras: ''
+  respaldoHoras: '',
+  factura: null
 });
 const ofertaInicial = () => ({ kitCodigo: '', formaPago: 'Contado', descuento: 0, autorizacion: '' });
 
