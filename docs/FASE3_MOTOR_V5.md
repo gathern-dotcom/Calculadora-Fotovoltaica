@@ -60,3 +60,14 @@ Correcciones nuevas del motor (con las correcciones apagadas sigue 30/30 idénti
 | C5 | Servicio trifásico: no se muestra kit ni precio (proyecto a la medida). |
 | C6 | Meses de 10.000 kWh o más: aviso de que probablemente se escribió el valor en pesos. |
 | C7 | Aviso con los equipos que conservan el consumo típico, para confirmarlos. |
+
+## Administración (solo admin)
+
+Pestaña **Administración**, visible solo para el rol admin (las reglas de Supabase también impiden que otro rol escriba):
+
+- **Portafolio de kits**: editar nombre, composición (paneles, W por panel, inversor y sus kW, baterías y sus kWh), precios de contado y financiado, descuento máximo y estado; **agregar kits nuevos**. Precio de contado vacío = no disponible. Los kits no se borran (pueden estar en cotizaciones guardadas): se marcan "No disponible".
+- Validaciones: números positivos, financiado no menor que contado, descuento entre 0 y 49 %, un kit disponible necesita precio.
+- **Parámetros de cálculo** (los de la hoja Admin del Excel), con el valor original del Excel a la vista cuando se cambian.
+- *Portafolio 2027* queda como consulta para todos los roles.
+
+El motor ordena los kits por potencia y elige el primero que cumple generación, inversor y baterías a la vez, así un kit agregado o editado no altera la recomendación (con el portafolio actual el resultado es idéntico al Excel).

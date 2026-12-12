@@ -414,7 +414,7 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                 <ul className="kit-specs">
                   <Fila k={`Consumo base${aislado ? ' (mes más alto)' : ' (promedio)'}`} v={`${num(r.consumoBase, 1)} kWh/mes`} />
                   <Fila k="Consumo de diseño" v={`${num(r.consumoDisenoMes, 1)} kWh/mes · ${num(r.consumoDisenoDia, 2)} kWh/día`} />
-                  <Fila k={`Generación requerida${aislado ? ' (+20 %)' : ''}`} v={`${num(r.generacionRequerida, 1)} kWh/mes`} />
+                  <Fila k={`Generación requerida${aislado ? ` (+${pct(r.margenAislado)})` : ''}`} v={`${num(r.generacionRequerida, 1)} kWh/mes`} />
                   <Fila k="Energía de la batería" v={`${num(r.energiaBateria, 2)} kWh`} />
                   <Fila k="Potencia simultánea" v={`${num(r.potenciaSimultanea)} W`} />
                   <Fila k="Carga continua" v={`${num(r.cargaContinua)} W`} />
@@ -476,7 +476,7 @@ function resumenEnPalabras(r, entrada) {
         : `Según la factura, el cliente usa en promedio ${num(r.consumoBase)} kWh al mes`
       : `Según los equipos que nos contó, el cliente usa cerca de ${num(r.consumoBase)} kWh al mes`;
   const futuro = Number(entrada.consumoFuturo) > 0 ? `, más ${num(entrada.consumoFuturo)} kWh de equipos que piensa comprar` : '';
-  const margen = r.aislado ? ' Como no tiene red de respaldo, se diseña con 20 % de margen.' : '';
+  const margen = r.aislado ? ` Como no tiene red de respaldo, se diseña con ${pct(r.margenAislado)} de margen.` : '';
   if (r.aLaMedida) {
     return `${fuente}${futuro}.${margen} Necesita cerca de ${num(r.kwpNecesario, 1)} kWp (${r.panelesNecesarios} paneles), y no aplica un kit del portafolio: es un proyecto para Ingeniería.`;
   }

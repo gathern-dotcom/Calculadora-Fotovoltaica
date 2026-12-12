@@ -12,6 +12,7 @@ import { sumarDiasBogota, hoyBogota } from '../lib/fechas';
 import { downloadCommercialCardPNG } from '../lib/generate-card';
 import CotizadorV5 from '../components/CotizadorV5';
 import PortafolioView from '../components/PortafolioView';
+import AdministracionView from '../components/AdministracionView';
 import { usePortafolio } from '../lib/portafolio';
 import { dimensionarV5, precioOferta, equipoV5, TIPO_AISLADO } from '../lib/motor-v5';
 import {
@@ -785,7 +786,8 @@ function DimensionadorApp({ perfil, salir }) {
                     { id: 'ingenieria', icono: '🛠️', texto: 'Ingeniería (método anterior)' },
                     { id: 'parametros', icono: '⚙️', texto: 'Costos e instalación' }
                   ]
-                : [])
+                : []),
+              ...(perfil?.rol === 'admin' ? [{ id: 'administracion', icono: '🔐', texto: 'Administración' }] : [])
             ].map(t => (
               <button
                 key={t.id}
@@ -828,6 +830,8 @@ function DimensionadorApp({ perfil, salir }) {
         )}
 
         {activeTab === 'portafolio' && <PortafolioView portafolio={portafolio} perfil={perfil} />}
+
+        {perfil?.rol === 'admin' && activeTab === 'administracion' && <AdministracionView portafolio={portafolio} perfil={perfil} />}
 
         {esPreventa && activeTab === 'ingenieria' && (
           <DimensionadorTab

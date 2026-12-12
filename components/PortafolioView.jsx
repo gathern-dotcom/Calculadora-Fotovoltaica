@@ -9,7 +9,9 @@ const num = (v, d = 0) => Number(v || 0).toLocaleString('es-CO', { maximumFracti
 
 // Portafolio vigente. Todos lo ven; solo admin edita precios, descuento máximo y estado.
 export default function PortafolioView({ portafolio, perfil }) {
-  const esAdmin = perfil?.rol === 'admin';
+  // La edición se hace en la pestaña Administración
+  const esAdmin = false;
+  const puedeAdministrar = perfil?.rol === 'admin';
   const [edicion, setEdicion] = useState({});
   const [estado, setEstado] = useState(null);
 
@@ -55,7 +57,7 @@ export default function PortafolioView({ portafolio, perfil }) {
         <h1 className="text-lg font-bold text-brand-text m-0">Portafolio de kits 2027</h1>
         <p className="text-xs text-brand-muted mt-1 mb-0">
           Precios de venta al cliente con instalación incluida. Generación estimada con la radiación de referencia de Pitalito: no es garantía de producción.
-          {esAdmin ? ' Como administrador puede editar precios, descuento máximo y estado.' : ''}
+          {puedeAdministrar ? ' Para cambiar precios o kits, use la pestaña Administración.' : ''}
         </p>
       </div>
       {estado && <p className={`text-xs m-0 ${estado.tipo === 'ok' ? 'text-brand-success' : 'text-brand-danger'}`}>{estado.texto}</p>}
