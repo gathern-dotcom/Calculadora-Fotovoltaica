@@ -71,3 +71,34 @@ Pestaña **Administración**, visible solo para el rol admin (las reglas de Supa
 - *Portafolio 2027* queda como consulta para todos los roles.
 
 El motor ordena los kits por potencia y elige el primero que cumple generación, inversor y baterías a la vez, así un kit agregado o editado no altera la recomendación (con el portafolio actual el resultado es idéntico al Excel).
+
+## Fase 3.2 — Escanear la factura con IA
+
+En el **Paso 2** del cotizador (cuando el predio tiene red) hay dos botones: **📷 Escanear factura** (abre la cámara del celular) y **Subir foto o PDF** (hasta 3 fotos de la misma factura, o un PDF de máx. 3 MB).
+
+1. La foto se reduce en el celular (máx. 2.000 px, JPEG) para que suba rápido con datos móviles.
+2. `/api/analizar-factura` (solo comercial, preventa y admin con sesión) la envía a **Gemini** con la misma `GEMINI_API_KEY` del análisis de equipos. No se configura nada nuevo.
+3. La IA devuelve consumo del mes, historial, días facturados, tarifa por kWh, valores, estrato, clase, zona, tipo de conexión, operador y número de cuenta. **No** se le piden ni se guardan nombre, dirección, cédula ni teléfono del titular. La imagen **no se guarda**.
+4. `lib/factura.js` revisa lo que leyó y el asesor ve un panel de revisión **antes** de usar los datos:
+   - Mes de más o menos días (fuera de 27–33) → el mes actual se ajusta a 30 días.
+   - Valores de 10.000 o más, o iguales al total a pagar → **rojo**: casi siempre son pesos.
+   - kWh × tarifa que no da el valor del consumo (±15 %) o tarifa fuera de $200–2.000/kWh → **amarillo**.
+   - Lo que la IA marcó como dudoso (p. ej. barras del historial sin números) → **amarillo**.
+   - Meses en 0 kWh no se usan (bajan el promedio) y se avisa. El mes actual repetido en el historial se quita.
+   - Si la factura dice otro tipo de conexión, ofrece cambiar el servicio del predio.
+5. **Usar estos datos** llena los meses (reemplaza los escritos) y guarda con el proyecto un resumen: operador, cuenta, estrato, clase, zona, periodo, días, tarifa y total.
+6. Con la tarifa real, la propuesta muestra el **ahorro mensual de referencia** = mín(generación del kit, consumo) × tarifa.
+
+Necesita internet. Sin señal, el asesor escribe los kWh a mano.
+
+### Ajustes con facturas reales de Electrohuila
+
+Probado con 5 facturas reales (transcritas sin datos personales en `pruebas/facturas-electrohuila.json`):
+
+- **Tirilla rural = facturación bimestral.** El historial va de dos en dos meses (OCT, AGO, JUN…) y Electrohuila liquida el consumo en dos mitades. La app lo detecta (por lo que diga la IA, por los ~60 días del periodo o por el historial de dos en dos) y **divide cada valor entre 2**. Sin esto, el cliente rural se dimensionaba al doble.
+- **Hoja carta urbana/comercial**: historial en dos columnas Año/Mes/Consumo, hasta 12 meses.
+- **Tarifa real del cliente** = (Consumo Periodo − Subsidio + Contribución) ÷ kWh. Así un estrato 3 paga ~$890/kWh, aunque el costo unitario sea ~$1.018, y un comercial paga ~$1.187 con la contribución del 20 %. Se verifica que costo unitario × kWh cuadre con el Consumo Periodo.
+- **Meta de consumo (Res. CREG 101 120 de 2026)** y el cobro "CA creg 101 120" por superarla: se muestran como dato para el asesor.
+- Estrato escrito como "3-Medio Bajo" → 3. La "Zona" de Electrohuila (CENTRO, SUR) es una región: no indica urbana o rural.
+
+Pruebas: `npm run verificar:factura` (31 casos, con Gemini simulado).

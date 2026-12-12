@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { SERVICIOS, TIPO_AISLADO, TIPO_HIBRIDO, equipoV5, pasosDescuento, precioOferta, resumenEquipos } from '../lib/motor-v5';
 import { EQUIPOS_TIPICOS, buscarTipico, equipoDesdeTipico } from '../lib/equipos-tipicos';
+import { ahorroMensual } from '../lib/factura';
+import EscanearFactura from './EscanearFactura';
 
 const $ = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : `$${Number(v).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`);
 const num = (v, d = 0) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -90,6 +92,7 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
   const confirmar = r.notas.filter(n => n.nivel === 'confirmar');
   const info = r.notas.filter(n => n.nivel === 'info');
   const sinConsumo = r.indices.recomendado === 0;
+  const ahorro = r.kit && entrada.factura?.tarifa && entrada.servicio !== 'Sin red' ? ahorroMensual(entrada.factura.tarifa, r.kit.generacion_mes, r.consumoBase) : null;
 
   return (
     <Contenedor>
@@ -120,9 +123,10 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
       {/* ===== PASO 2 ===== */}
       <Paso n="2" titulo="Consumo de la factura (kWh por mes)">
         <p className="text-xs text-brand-muted mt-0">
-          Escriba los <strong>kWh</strong>, no los pesos. Lo ideal son 12 meses; mínimo 6.{' '}
+          Escanee la factura o escriba los <strong>kWh</strong> (no los pesos). Lo ideal son 12 meses; mínimo 6.{' '}
           {entrada.servicio === 'Sin red' ? 'El predio no tiene red, así que no hay factura: déjelo vacío y use el paso 3.' : '¿No tiene la factura? Déjelo vacío y use el paso 3.'}
         </p>
+        {entrada.servicio !== 'Sin red' && <EscanearFactura entrada={entrada} setEntrada={setEntrada} />}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {entrada.meses.map((m, i) => (
             <Campo key={i} label={`Mes ${i + 1}`}>
@@ -337,6 +341,11 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                 <p className="text-xs text-brand-muted mt-3 mb-0">
                   Genera cerca de {num(r.kit.generacion_mes)} kWh/mes ({pct(r.cobertura)} de lo que necesita el cliente) y ocupa unos {num(r.kit.area_m2)} m². Estimado con la radiación de Pitalito: no es garantía de producción.
                 </p>
+                {ahorro !== null && (
+                  <p className="text-xs text-brand-text mt-2 mb-0" data-testid="ahorro-factura">
+                    Con la tarifa de su factura (${num(entrada.factura.tarifa)}/kWh), esa energía equivale a unos <strong>{$(ahorro)} al mes</strong> que dejaría de pagarle a la red. Es una referencia: el ahorro real depende de cuánto consuma de día y de los cambios de tarifa.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-xl border border-brand-danger bg-red-50 p-4">
