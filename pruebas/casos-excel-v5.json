@@ -1,0 +1,2944 @@
+[
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [
+    958,
+    1886,
+    1013,
+    1599,
+    1992,
+    1158
+   ],
+   "equipos": [],
+   "consumoFuturo": 0,
+   "areaLibre": 120,
+   "sombras": "No",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": 2500,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 1434.33333333333,
+   "consumoDisenoMes": 1434.33333333333,
+   "generacionRequerida": 1434.33333333333,
+   "energiaBateria": 10,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 13.582702020202,
+   "panelesNecesarios": 22,
+   "bateriaNominal": 12.0772946859903,
+   "J1": 10,
+   "J2": 10,
+   "J3": 1,
+   "J4": 6,
+   "J6": 10,
+   "kit": "Kit 10 · Premium Movilidad",
+   "define": "La generación de energía",
+   "notas": [
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [],
+   "equipos": [
+    {
+     "name": "Motobomba",
+     "power": 3500,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 150,
+     "qty": 6,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 60,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 8,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Ducha",
+     "power": 15,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 400,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Congelador",
+     "power": 60,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 150,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 750,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ventilador",
+     "power": 3500,
+     "qty": 6,
+     "hours": 10,
+     "nightHours": 8,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Licuadora",
+     "power": 15,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 400,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 4,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 9,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 1000,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 750,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 2787.454,
+   "consumoDisenoMes": 2787.454,
+   "generacionRequerida": 3344.9448,
+   "energiaBateria": 188.3518,
+   "potenciaSimultanea": 42559,
+   "inversorMinKw": 53.19875,
+   "kwpNecesario": 31.6756136363636,
+   "panelesNecesarios": 51,
+   "bateriaNominal": 227.478019323671,
+   "J1": 11,
+   "J2": 11,
+   "J3": 11,
+   "J4": 11,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La generación de energía: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Diseño solo con listado de equipos: confirme con la factura antes de cotizar.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El área libre no alcanza: se necesitan cerca de 153 m². Revisar en la visita.",
+    "Proyecto a la medida: el cliente necesita cerca de 31.7 kWp (51 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [
+    2785,
+    2107,
+    1569,
+    2431,
+    2328,
+    2738
+   ],
+   "equipos": [
+    {
+     "name": "Aire",
+     "power": 1500,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 4,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 1000,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": null,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 2785,
+   "consumoDisenoMes": 2785,
+   "generacionRequerida": 3342,
+   "energiaBateria": 39.7857142857143,
+   "potenciaSimultanea": 6000,
+   "inversorMinKw": 7.5,
+   "kwpNecesario": 31.6477272727273,
+   "panelesNecesarios": 51,
+   "bateriaNominal": 48.0503795721187,
+   "J1": 11,
+   "J2": 11,
+   "J3": 7,
+   "J4": 11,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La generación de energía: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El área libre no alcanza: se necesitan cerca de 153 m². Revisar en la visita.",
+    "Proyecto a la medida: el cliente necesita cerca de 31.6 kWp (51 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento.",
+    "Consumo superior a 2.000 kWh al mes: es un cliente comercial o productivo. Verifique que los datos de la factura estén en kWh y no en pesos."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [
+    82,
+    65,
+    39,
+    46,
+    54,
+    66,
+    82,
+    65
+   ],
+   "equipos": [
+    {
+     "name": "TV",
+     "power": 1000,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "TV",
+     "power": 400,
+     "qty": 2,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Ventilador",
+     "power": 60,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 1500,
+     "qty": 2,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Congelador",
+     "power": 1500,
+     "qty": 2,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Lavadora",
+     "power": 100,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 8,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 150,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 400,
+     "qty": 2,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Router",
+     "power": 400,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 82,
+   "consumoDisenoMes": 82,
+   "generacionRequerida": 98.4,
+   "energiaBateria": 1.40936540046452,
+   "potenciaSimultanea": 7660,
+   "inversorMinKw": 9.575,
+   "kwpNecesario": 0.931818181818182,
+   "panelesNecesarios": 2,
+   "bateriaNominal": 1.70213212616488,
+   "J1": 8,
+   "J2": 1,
+   "J3": 8,
+   "J4": 1,
+   "J6": 8,
+   "kit": "Kit 08 · Premium",
+   "define": "La potencia del inversor",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Trifásico",
+   "meses": [
+    1299,
+    1861,
+    2066,
+    1375,
+    1382,
+    2036,
+    1770,
+    1104,
+    1052,
+    1081,
+    1986,
+    1868
+   ],
+   "equipos": [
+    {
+     "name": "Aire",
+     "power": 3500,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 9,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": 800,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 2066,
+   "consumoDisenoMes": 2066,
+   "generacionRequerida": 2479.2,
+   "energiaBateria": 103.277878506674,
+   "potenciaSimultanea": 21009,
+   "inversorMinKw": 26.26125,
+   "kwpNecesario": 23.4772727272727,
+   "panelesNecesarios": 38,
+   "bateriaNominal": 124.731737326901,
+   "J1": 11,
+   "J2": 11,
+   "J3": 11,
+   "J4": 11,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La generación de energía: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El área libre no alcanza: se necesitan cerca de 114 m². Revisar en la visita.",
+    "Proyecto a la medida: el cliente necesita cerca de 23.5 kWp (38 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    842,
+    634,
+    1195
+   ],
+   "equipos": [
+    {
+     "name": "Despulpadora",
+     "power": 3500,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 1000,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Licuadora",
+     "power": 3500,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 1500,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 15,
+     "qty": 6,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": 2500,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 1195,
+   "consumoDisenoMes": 1195,
+   "generacionRequerida": 1434,
+   "energiaBateria": 50.5361141206212,
+   "potenciaSimultanea": 31090,
+   "inversorMinKw": 38.8625,
+   "kwpNecesario": 13.5795454545455,
+   "panelesNecesarios": 22,
+   "bateriaNominal": 61.0339542519579,
+   "J1": 11,
+   "J2": 10,
+   "J3": 11,
+   "J4": 11,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La potencia del inversor: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Faltan meses de factura: con menos de 6 el diseño no es confiable. Pida el historial de la factura.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El área libre no alcanza: se necesitan cerca de 66 m². Revisar en la visita.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "Proyecto a la medida: el cliente necesita cerca de 13.6 kWp (22 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    191,
+    106,
+    105,
+    143,
+    99,
+    119,
+    99,
+    170
+   ],
+   "equipos": [],
+   "consumoFuturo": 0,
+   "areaLibre": 40,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": 800,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 191,
+   "consumoDisenoMes": 191,
+   "generacionRequerida": 229.2,
+   "energiaBateria": 3.18333333333333,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 2.17045454545455,
+   "panelesNecesarios": 4,
+   "bateriaNominal": 3.84460547504026,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 1,
+   "J6": 1,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El kit técnico mínimo (Kit 01 · Esencial) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Trifásico",
+   "meses": [
+    209,
+    190,
+    109,
+    142,
+    152,
+    131
+   ],
+   "equipos": [
+    {
+     "name": "Ventilador",
+     "power": 15,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 750,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 8,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 209,
+   "consumoDisenoMes": 209,
+   "generacionRequerida": 250.8,
+   "energiaBateria": 8.32669322709163,
+   "potenciaSimultanea": 1500,
+   "inversorMinKw": 1.875,
+   "kwpNecesario": 2.375,
+   "panelesNecesarios": 4,
+   "bateriaNominal": 10.0563927863426,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 3,
+   "J6": 3,
+   "kit": "Kit 03 · Confort",
+   "define": "Las baterías",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [
+    640,
+    570,
+    678,
+    462,
+    515,
+    506,
+    498,
+    431,
+    412,
+    620,
+    373,
+    658
+   ],
+   "equipos": [
+    {
+     "name": "Despulpadora",
+     "power": 15,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 1000,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 1500,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Router",
+     "power": 150,
+     "qty": 2,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 60,
+     "qty": 2,
+     "hours": 6,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 530.25,
+   "consumoDisenoMes": 530.25,
+   "generacionRequerida": 530.25,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 30,
+   "inversorMinKw": 2.265,
+   "kwpNecesario": 5.02130681818182,
+   "panelesNecesarios": 9,
+   "bateriaNominal": 0,
+   "J1": 5,
+   "J2": 5,
+   "J3": 1,
+   "J4": 1,
+   "J6": 5,
+   "kit": "Kit 05 · Confort Max",
+   "define": "La generación de energía",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Trifásico",
+   "meses": [
+    518,
+    655,
+    688,
+    423,
+    386,
+    392,
+    379,
+    653,
+    592,
+    356,
+    696,
+    693
+   ],
+   "equipos": [
+    {
+     "name": "TV",
+     "power": 150,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 1500,
+     "qty": 2,
+     "hours": 24,
+     "nightHours": 8,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 696,
+   "consumoDisenoMes": 696,
+   "generacionRequerida": 835.2,
+   "energiaBateria": 7.71404821280133,
+   "potenciaSimultanea": 900,
+   "inversorMinKw": 2.7,
+   "kwpNecesario": 7.90909090909091,
+   "panelesNecesarios": 13,
+   "bateriaNominal": 9.31648334879387,
+   "J1": 7,
+   "J2": 7,
+   "J3": 1,
+   "J4": 3,
+   "J6": 7,
+   "kit": "Kit 07 · Avanzado Plus",
+   "define": "La generación de energía",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El área libre no alcanza: se necesitan cerca de 42 m². Revisar en la visita."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    239,
+    412,
+    254,
+    266,
+    180,
+    272,
+    294,
+    301
+   ],
+   "equipos": [
+    {
+     "name": "Plancha",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 750,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 50,
+   "areaLibre": 10,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": 800,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 277.25,
+   "consumoDisenoMes": 327.25,
+   "generacionRequerida": 327.25,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 759,
+   "inversorMinKw": 1.5045,
+   "kwpNecesario": 3.09895833333333,
+   "panelesNecesarios": 5,
+   "bateriaNominal": 0,
+   "J1": 3,
+   "J2": 2,
+   "J3": 1,
+   "J4": 1,
+   "J6": 2,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El área libre no alcanza: se necesitan cerca de 18 m². Revisar en la visita.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "El kit técnico mínimo (Kit 02 · Esencial Plus) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [],
+   "equipos": [
+    {
+     "name": "Lavadora",
+     "power": 1500,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 8,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 60,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 9,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 1500,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 12,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 150,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 12,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 1000,
+     "qty": 6,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 100,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 150,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 15,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 1000,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 9,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 100,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 400,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 1000,
+     "qty": 6,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 120,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 3648.576,
+   "consumoDisenoMes": 3648.576,
+   "generacionRequerida": 3648.576,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 14309,
+   "inversorMinKw": 17.88625,
+   "kwpNecesario": 34.5509090909091,
+   "panelesNecesarios": 56,
+   "bateriaNominal": 0,
+   "J1": 11,
+   "J2": 11,
+   "J3": 11,
+   "J4": 1,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La generación de energía: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Diseño solo con listado de equipos: confirme con la factura antes de cotizar.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El área libre no alcanza: se necesitan cerca de 168 m². Revisar en la visita.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Proyecto a la medida: el cliente necesita cerca de 34.6 kWp (56 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Trifásico",
+   "meses": [
+    76,
+    36,
+    72
+   ],
+   "equipos": [
+    {
+     "name": "Router",
+     "power": 9,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 3500,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "TV",
+     "power": 9,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 400,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 1500,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 3500,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Nevera",
+     "power": 60,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 4,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 150,
+     "qty": 6,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 750,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 50,
+   "areaLibre": 120,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": 800,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 61.3333333333333,
+   "consumoDisenoMes": 111.333333333333,
+   "generacionRequerida": 111.333333333333,
+   "energiaBateria": 3.2,
+   "potenciaSimultanea": 2686,
+   "inversorMinKw": 6.593,
+   "kwpNecesario": 1.05429292929293,
+   "panelesNecesarios": 2,
+   "bateriaNominal": 3.86473429951691,
+   "J1": 7,
+   "J2": 1,
+   "J3": 7,
+   "J4": 1,
+   "J6": 7,
+   "kit": "Kit 07 · Avanzado Plus",
+   "define": "La potencia del inversor",
+   "notas": [
+    "Faltan meses de factura: con menos de 6 el diseño no es confiable. Pida el historial de la factura.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [],
+   "equipos": [
+    {
+     "name": "Plancha",
+     "power": 15,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 750,
+     "qty": 6,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": 800,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 136.2,
+   "consumoDisenoMes": 136.2,
+   "generacionRequerida": 163.44,
+   "energiaBateria": 9,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 1.54772727272727,
+   "panelesNecesarios": 3,
+   "bateriaNominal": 10.8695652173913,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 3,
+   "J6": 3,
+   "kit": "Kit 03 · Confort",
+   "define": "Las baterías",
+   "notas": [
+    "Diseño solo con listado de equipos: confirme con la factura antes de cotizar.",
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [
+    136,
+    167,
+    142
+   ],
+   "equipos": [
+    {
+     "name": "Aire",
+     "power": 9,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 15,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "TV",
+     "power": 100,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Congelador",
+     "power": 9,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 60,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 8,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 40,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 167,
+   "consumoDisenoMes": 167,
+   "generacionRequerida": 200.4,
+   "energiaBateria": 2.5099057248258,
+   "potenciaSimultanea": 129,
+   "inversorMinKw": 0.2145,
+   "kwpNecesario": 1.89772727272727,
+   "panelesNecesarios": 4,
+   "bateriaNominal": 3.03128710727753,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 1,
+   "J6": 1,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Faltan meses de factura: con menos de 6 el diseño no es confiable. Pida el historial de la factura.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El kit técnico mínimo (Kit 01 · Esencial) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [
+    419,
+    247,
+    256,
+    381,
+    238,
+    306,
+    311,
+    187
+   ],
+   "equipos": [
+    {
+     "name": "Despulpadora",
+     "power": 150,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 15,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 400,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "PC",
+     "power": 1500,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 100,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 1000,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 60,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 15,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 50,
+   "areaLibre": 120,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": 2500,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 419,
+   "consumoDisenoMes": 469,
+   "generacionRequerida": 562.8,
+   "energiaBateria": 5.37500613958971,
+   "potenciaSimultanea": 4275,
+   "inversorMinKw": 5.34375,
+   "kwpNecesario": 5.32954545454545,
+   "panelesNecesarios": 9,
+   "bateriaNominal": 6.49155330868323,
+   "J1": 5,
+   "J2": 5,
+   "J3": 5,
+   "J4": 2,
+   "J6": 5,
+   "kit": "Kit 05 · Confort Max",
+   "define": "La generación de energía",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    103,
+    99,
+    100,
+    140,
+    196,
+    157
+   ],
+   "equipos": [
+    {
+     "name": "Ventilador",
+     "power": 150,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Plancha",
+     "power": 1000,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 50,
+   "areaLibre": 120,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 132.5,
+   "consumoDisenoMes": 182.5,
+   "generacionRequerida": 182.5,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 1.5,
+   "kwpNecesario": 1.7282196969697,
+   "panelesNecesarios": 3,
+   "bateriaNominal": 0,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 1,
+   "J6": 1,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "El kit técnico mínimo (Kit 01 · Esencial) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Trifásico",
+   "meses": [],
+   "equipos": [],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": 800,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 0,
+   "consumoDisenoMes": 0,
+   "generacionRequerida": 0,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 0,
+   "panelesNecesarios": 0,
+   "bateriaNominal": 0,
+   "J1": 0,
+   "J2": 0,
+   "J3": 0,
+   "J4": 0,
+   "J6": 0,
+   "kit": "Ingrese el consumo del cliente",
+   "define": null,
+   "notas": [
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Sin red",
+   "meses": [
+    1760,
+    1280,
+    1231
+   ],
+   "equipos": [],
+   "consumoFuturo": 50,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": 800,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 1423.66666666667,
+   "consumoDisenoMes": 1473.66666666667,
+   "generacionRequerida": 1473.66666666667,
+   "energiaBateria": 6.4,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 13.9551767676768,
+   "panelesNecesarios": 23,
+   "bateriaNominal": 7.72946859903382,
+   "J1": 10,
+   "J2": 10,
+   "J3": 1,
+   "J4": 2,
+   "J6": 10,
+   "kit": "Kit 10 · Premium Movilidad",
+   "define": "La generación de energía",
+   "notas": [
+    "Faltan meses de factura: con menos de 6 el diseño no es confiable. Pida el historial de la factura.",
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "Indicó híbrido pero el predio no tiene red: revise el tipo de sistema.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Trifásico",
+   "meses": [
+    399,
+    376,
+    212,
+    299,
+    182,
+    403,
+    253,
+    346,
+    216,
+    237,
+    387,
+    291
+   ],
+   "equipos": [
+    {
+     "name": "Plancha",
+     "power": 100,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 1000,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Motobomba",
+     "power": 15,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 100,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 15,
+     "qty": 2,
+     "hours": 6,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 150,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Nevera",
+     "power": 150,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 1500,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 1000,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 60,
+     "qty": 6,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Motobomba",
+     "power": 3500,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Bombillo",
+     "power": 100,
+     "qty": 2,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 400,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 120,
+   "sombras": "Sí",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 300.083333333333,
+   "consumoDisenoMes": 300.083333333333,
+   "generacionRequerida": 300.083333333333,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 4219,
+   "inversorMinKw": 5.27375,
+   "kwpNecesario": 2.84169823232323,
+   "panelesNecesarios": 5,
+   "bateriaNominal": 0,
+   "J1": 5,
+   "J2": 2,
+   "J3": 5,
+   "J4": 1,
+   "J6": 5,
+   "kit": "Kit 05 · Confort Max",
+   "define": "La potencia del inversor",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [
+    138,
+    123,
+    209,
+    170,
+    140,
+    96,
+    179,
+    196,
+    140,
+    92,
+    182,
+    186
+   ],
+   "equipos": [
+    {
+     "name": "Ducha",
+     "power": 750,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Aire",
+     "power": 15,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "Sí"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": 2500,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 209,
+   "consumoDisenoMes": 209,
+   "generacionRequerida": 250.8,
+   "energiaBateria": 0.154433497536946,
+   "potenciaSimultanea": 750,
+   "inversorMinKw": 0.9375,
+   "kwpNecesario": 2.375,
+   "panelesNecesarios": 4,
+   "bateriaNominal": 0.186513885914186,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 1,
+   "J6": 1,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión.",
+    "El kit técnico mínimo (Kit 01 · Esencial) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    664,
+    791,
+    657,
+    664,
+    588,
+    816,
+    1083,
+    1110,
+    1119,
+    757,
+    1143,
+    571
+   ],
+   "equipos": [
+    {
+     "name": "Bombillo",
+     "power": 3500,
+     "qty": 6,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 100,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 750,
+     "qty": 2,
+     "hours": 6,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 9,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 12,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 1500,
+     "qty": 2,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Lavadora",
+     "power": 750,
+     "qty": 2,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Motobomba",
+     "power": 1000,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Licuadora",
+     "power": 750,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 1000,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": 2500,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 1143,
+   "consumoDisenoMes": 1143,
+   "generacionRequerida": 1371.6,
+   "energiaBateria": 9.44886168167561,
+   "potenciaSimultanea": 25609,
+   "inversorMinKw": 32.01125,
+   "kwpNecesario": 12.9886363636364,
+   "panelesNecesarios": 21,
+   "bateriaNominal": 11.4116686976759,
+   "J1": 11,
+   "J2": 9,
+   "J3": 11,
+   "J4": 3,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La potencia del inversor: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión.",
+    "Proyecto a la medida: el cliente necesita cerca de 13.0 kWp (21 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Sin red",
+   "meses": [
+    1731,
+    1032,
+    1058,
+    1963,
+    1245,
+    1873,
+    1854,
+    1723
+   ],
+   "equipos": [
+    {
+     "name": "Aire",
+     "power": 400,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 1500,
+     "qty": 6,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 1963,
+   "consumoDisenoMes": 1963,
+   "generacionRequerida": 2355.6,
+   "energiaBateria": 32.7166666666667,
+   "potenciaSimultanea": 9000,
+   "inversorMinKw": 11.25,
+   "kwpNecesario": 22.3068181818182,
+   "panelesNecesarios": 36,
+   "bateriaNominal": 39.5128824476651,
+   "J1": 11,
+   "J2": 11,
+   "J3": 9,
+   "J4": 10,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La generación de energía: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Proyecto a la medida: el cliente necesita cerca de 22.3 kWp (36 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    185,
+    122,
+    182,
+    96,
+    193,
+    206
+   ],
+   "equipos": [
+    {
+     "name": "Plancha",
+     "power": 3500,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Ventilador",
+     "power": 3500,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 3500,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 400,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 12,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Motobomba",
+     "power": 750,
+     "qty": 6,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Router",
+     "power": 3500,
+     "qty": 1,
+     "hours": 4,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 15,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 60,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 1,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "Sí"
+    },
+    {
+     "name": "Congelador",
+     "power": 100,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 40,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 164,
+   "consumoDisenoMes": 164,
+   "generacionRequerida": 164,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 12060,
+   "inversorMinKw": 15.075,
+   "kwpNecesario": 1.5530303030303,
+   "panelesNecesarios": 3,
+   "bateriaNominal": 0,
+   "J1": 11,
+   "J2": 1,
+   "J3": 11,
+   "J4": 1,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La potencia del inversor: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Proyecto a la medida: el cliente necesita cerca de 1.6 kWp (3 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Trifásico",
+   "meses": [
+    1068,
+    719,
+    1191,
+    572,
+    923,
+    832,
+    711,
+    582
+   ],
+   "equipos": [],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": 2500,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 824.75,
+   "consumoDisenoMes": 824.75,
+   "generacionRequerida": 824.75,
+   "energiaBateria": 20,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 7.81013257575758,
+   "panelesNecesarios": 13,
+   "bateriaNominal": 24.1545893719807,
+   "J1": 9,
+   "J2": 7,
+   "J3": 1,
+   "J4": 9,
+   "J6": 9,
+   "kit": "Kit 09 · Premium Plus",
+   "define": "Las baterías",
+   "notas": [
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El área libre no alcanza: se necesitan cerca de 63 m². Revisar en la visita.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [
+    195,
+    330,
+    419,
+    354,
+    295,
+    309,
+    270,
+    285
+   ],
+   "equipos": [
+    {
+     "name": "Ducha",
+     "power": 1000,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Bombillo",
+     "power": 15,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 10,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 750,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 150,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 750,
+     "qty": 2,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Despulpadora",
+     "power": 1500,
+     "qty": 6,
+     "hours": 10,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 3500,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 0,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "No",
+   "distancia": 40,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 307.125,
+   "consumoDisenoMes": 307.125,
+   "generacionRequerida": 307.125,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 17698,
+   "inversorMinKw": 22.1225,
+   "kwpNecesario": 2.90838068181818,
+   "panelesNecesarios": 5,
+   "bateriaNominal": 0,
+   "J1": 11,
+   "J2": 2,
+   "J3": 11,
+   "J4": 1,
+   "J6": 11,
+   "kit": "Proyecto a la medida con Ingeniería",
+   "define": "La potencia del inversor: supera el kit más grande. Abajo, el kit más grande como referencia técnica",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Distancia mayor a 25 m: Ingeniería calcula el calibre por caída de tensión.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Proyecto a la medida: el cliente necesita cerca de 2.9 kWp (5 paneles) y el kit más grande tiene 18.8 kWp. Envíe el caso a Ingeniería con este requerimiento.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Trifásico",
+   "meses": [],
+   "equipos": [
+    {
+     "name": "TV",
+     "power": 9,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 15,
+     "qty": 1,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": null,
+   "sombras": "Sí",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 0.33,
+   "consumoDisenoMes": 0.33,
+   "generacionRequerida": 0.396,
+   "energiaBateria": 0.012,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 0.00375,
+   "panelesNecesarios": 1,
+   "bateriaNominal": 0.0144927536231884,
+   "J1": 3,
+   "J2": 1,
+   "J3": 1,
+   "J4": 1,
+   "J6": 1,
+   "kit": "Kit 03 · Confort",
+   "define": "La generación de energía. El kit mínimo no está disponible: se recomienda el siguiente disponible",
+   "notas": [
+    "Diseño solo con listado de equipos: confirme con la factura antes de cotizar.",
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "Servicio trifásico: los kits son 120/240 V. Proyecto a la medida con Ingeniería.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "Hay sombras en horas de sol: la generación real será menor. El experto las evalúa en la visita.",
+    "El kit técnico mínimo (Kit 01 · Esencial) no está disponible: se recomienda el siguiente kit disponible.",
+    "El precio de este kit no está aprobado: no lo dé en firme hasta que la Dirección lo publique."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Bifásico 120/240 V",
+   "meses": [
+    903,
+    1153,
+    985,
+    562,
+    837,
+    854,
+    1097,
+    790,
+    1047,
+    927,
+    696,
+    1161
+   ],
+   "equipos": [],
+   "consumoFuturo": 50,
+   "areaLibre": 40,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 1,
+   "respaldoW": 2500,
+   "respaldoHoras": null
+  },
+  "excel": {
+   "consumoBase": 917.666666666667,
+   "consumoDisenoMes": 967.666666666667,
+   "generacionRequerida": 967.666666666667,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 0,
+   "inversorMinKw": 0,
+   "kwpNecesario": 9.1635101010101,
+   "panelesNecesarios": 15,
+   "bateriaNominal": 0,
+   "J1": 8,
+   "J2": 8,
+   "J3": 1,
+   "J4": 1,
+   "J6": 8,
+   "kit": "Kit 08 · Premium",
+   "define": "La generación de energía",
+   "notas": [
+    "Diligencie la hoja Equipos: sin ella no se puede verificar el inversor.",
+    "El área libre no alcanza: se necesitan cerca de 51 m². Revisar en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Híbrido (con red)",
+   "servicio": "Sin red",
+   "meses": [],
+   "equipos": [
+    {
+     "name": "Licuadora",
+     "power": 60,
+     "qty": 6,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "PC",
+     "power": 100,
+     "qty": 1,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "TV",
+     "power": 1000,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 12,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Lavadora",
+     "power": 15,
+     "qty": 6,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "PC",
+     "power": 750,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Motobomba",
+     "power": 3500,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 1,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 400,
+     "qty": 1,
+     "hours": 10,
+     "nightHours": 4,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Nevera",
+     "power": 400,
+     "qty": 6,
+     "hours": 1,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Congelador",
+     "power": 3500,
+     "qty": 1,
+     "hours": 2,
+     "nightHours": 2,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 40,
+   "sombras": "No",
+   "distancia": null,
+   "noches": 1,
+   "respaldoW": null,
+   "respaldoHoras": 4
+  },
+  "excel": {
+   "consumoBase": 1274.24,
+   "consumoDisenoMes": 1274.24,
+   "generacionRequerida": 1274.24,
+   "energiaBateria": 0,
+   "potenciaSimultanea": 9500,
+   "inversorMinKw": 11.875,
+   "kwpNecesario": 12.0666666666667,
+   "panelesNecesarios": 20,
+   "bateriaNominal": 0,
+   "J1": 9,
+   "J2": 9,
+   "J3": 9,
+   "J4": 1,
+   "J6": 9,
+   "kit": "Kit 09 · Premium Plus",
+   "define": "La generación de energía",
+   "notas": [
+    "Diseño solo con listado de equipos: confirme con la factura antes de cotizar.",
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "Indicó híbrido pero el predio no tiene red: revise el tipo de sistema.",
+    "El área libre no alcanza: se necesitan cerca de 63 m². Revisar en la visita.",
+    "Híbrido: indique equipos y horas de respaldo para verificar las baterías.",
+    "Híbrido: no prometa fecha de conexión, aprobación del Operador de Red, excedentes ni ahorro."
+   ]
+  },
+  "recalc": "success"
+ },
+ {
+  "entrada": {
+   "tipoSistema": "Aislado (sin red)",
+   "servicio": "Monofásico 120 V",
+   "meses": [
+    45,
+    43,
+    43,
+    51,
+    50,
+    49,
+    41,
+    80,
+    49,
+    78,
+    58,
+    37
+   ],
+   "equipos": [
+    {
+     "name": "Router",
+     "power": 1500,
+     "qty": 2,
+     "hours": 10,
+     "nightHours": 4,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Ducha",
+     "power": 750,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "No"
+    },
+    {
+     "name": "Motobomba",
+     "power": 750,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 750,
+     "qty": 2,
+     "hours": 0.2,
+     "nightHours": 0.2,
+     "days": 30,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Lavadora",
+     "power": 60,
+     "qty": 2,
+     "hours": 24,
+     "nightHours": 4,
+     "days": 8,
+     "simultaneous": "No",
+     "motor": "Sí"
+    },
+    {
+     "name": "Aire",
+     "power": 750,
+     "qty": 1,
+     "hours": 6,
+     "nightHours": 6,
+     "days": 20,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Licuadora",
+     "power": 15,
+     "qty": 1,
+     "hours": 24,
+     "nightHours": 1,
+     "days": 30,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Router",
+     "power": 1500,
+     "qty": 2,
+     "hours": 24,
+     "nightHours": 0,
+     "days": 8,
+     "simultaneous": "Sí",
+     "motor": "No"
+    },
+    {
+     "name": "Plancha",
+     "power": 9,
+     "qty": 2,
+     "hours": 4,
+     "nightHours": 4,
+     "days": 20,
+     "simultaneous": "No",
+     "motor": "No"
+    }
+   ],
+   "consumoFuturo": 0,
+   "areaLibre": 10,
+   "sombras": "No",
+   "distancia": 10,
+   "noches": 2,
+   "respaldoW": null,
+   "respaldoHoras": 8
+  },
+  "excel": {
+   "consumoBase": 80,
+   "consumoDisenoMes": 80,
+   "generacionRequerida": 96,
+   "energiaBateria": 2.243665837003,
+   "potenciaSimultanea": 7515,
+   "inversorMinKw": 9.39375,
+   "kwpNecesario": 0.909090909090909,
+   "panelesNecesarios": 2,
+   "bateriaNominal": 2.70974134903744,
+   "J1": 8,
+   "J2": 1,
+   "J3": 8,
+   "J4": 1,
+   "J6": 8,
+   "kit": "Kit 08 · Premium",
+   "define": "La potencia del inversor",
+   "notas": [
+    "Hay motores o compresores: el experto técnico valida el arranque con la ficha del inversor.",
+    "El predio tiene red: si el sistema queda conectado es híbrido y requiere trámite ante el Operador de Red.",
+    "El área libre no alcanza: se necesitan cerca de 51 m². Revisar en la visita."
+   ]
+  },
+  "recalc": "success"
+ }
+]

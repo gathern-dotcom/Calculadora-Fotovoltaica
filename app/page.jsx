@@ -10,6 +10,10 @@ import ViabilityModal from '../components/ViabilityModal';
 import AuthGate from '../components/AuthGate';
 import { sumarDiasBogota, hoyBogota } from '../lib/fechas';
 import { downloadCommercialCardPNG } from '../lib/generate-card';
+import CotizadorV5 from '../components/CotizadorV5';
+import PortafolioView from '../components/PortafolioView';
+import { usePortafolio } from '../lib/portafolio';
+import { dimensionarV5, precioOferta, equipoV5, TIPO_AISLADO } from '../lib/motor-v5';
 import {
   KITS,
   DEFAULT_BUSINESS_PARAMS,
@@ -30,70 +34,21 @@ import {
   generateEngineeringAdvisories
 } from '../lib/solar-engine';
 
-// =========================================================================
-// VISTA INTEGRADA DE CATÁLOGO DE KITS (10 KITS CON SUS 3 PRECIOS)
-// =========================================================================
-function CatalogoView() {
-  return (
-    <div className="max-w-[1280px] mx-auto p-4 sm:p-7 space-y-6 font-sans">
-      <div className="border-b border-border pb-3">
-        <h1 className="text-xl font-bold text-brand-text flex items-center gap-2">
-          <span>📦</span> Catálogo Oficial de Kits Fotovoltaicos (Septiembre 2026)
-        </h1>
-        <p className="text-xs text-brand-muted m-0 mt-1">
-          Kits solares aislados completos con precios oficiales de contado, financiado (crédito) y tarifa con código de referido.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {KITS.map(kit => {
-          const pricing = calcKitPricing(kit);
-          return (
-            <div key={kit.id} className="kit-card bg-white border border-border rounded-xl p-5 shadow-xs space-y-3">
-              <div className="flex justify-between items-baseline border-b border-border pb-2">
-                <div>
-                  <span className="text-[11px] font-mono font-bold text-brand-blue uppercase tracking-wider">{kit.id}</span>
-                  <h3 className="text-base font-bold text-brand-text m-0">{kit.nombre}</h3>
-                </div>
-                <span className="text-xs font-mono font-semibold text-brand-orange bg-orange-50 px-2 py-0.5 rounded">
-                  {kit.inversorW / 1000} kW
-                </span>
-              </div>
-
-              <ul className="kit-specs text-xs space-y-1.5 text-brand-text">
-                <li><span className="k text-brand-muted">Paneles solares:</span> <span className="v font-semibold">{kit.paneles} un · {kit.panelW}W ({fmt(kit.totalWp)} Wp)</span></li>
-                <li><span className="k text-brand-muted">Inversor:</span> <span className="v font-semibold">{kit.inversor}</span></li>
-                <li><span className="k text-brand-muted">Baterías LFP:</span> <span className="v font-semibold">{kit.bateriaCant} un · {kit.bateriaModelo} ({fmt(kit.totalBateriaKwh, 1)} kWh)</span></li>
-                <li><span className="k text-brand-muted">Protección DC:</span> <span className="v">{kit.proteccionDC}</span></li>
-                <li><span className="k text-brand-muted">Estructura:</span> <span className="v">{kit.soporte} kits soporte techo</span></li>
-                <li><span className="k text-brand-muted">Cableado:</span> <span className="v">{kit.cable} metros 6mm</span></li>
-              </ul>
-
-              {/* 3 Modalidades de Precio Oficiales */}
-              <div className="pt-3 border-t border-border space-y-2">
-                <div className="bg-gray-50 p-2 rounded border border-border flex justify-between items-center text-xs">
-                  <span className="text-brand-muted font-medium">Normal (Crédito):</span>
-                  <span className="font-mono font-bold text-brand-text">${fmt(pricing.precioCredito)} COP</span>
-                </div>
-                <div className="bg-blue-50/70 p-2.5 rounded border border-blue-200 flex justify-between items-center text-xs">
-                  <span className="text-brand-blue font-bold uppercase">De Contado:</span>
-                  <span className="font-mono font-bold text-brand-blue text-sm">${fmt(pricing.precioContado)} COP</span>
-                </div>
-                <div className="bg-green-50/80 p-2.5 rounded border border-green-200 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="text-brand-success font-bold uppercase block">Con Referido:</span>
-                    <span className="text-[10px] text-brand-success">Ahorro: ${fmt(pricing.ahorroReferido)}</span>
-                  </div>
-                  <span className="font-mono font-bold text-brand-success text-sm">${fmt(pricing.precioReferido)} COP</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+// Cotizador 2027 (motor v5): estado inicial
+const entradaInicial = () => ({
+  tipoSistema: TIPO_AISLADO,
+  servicio: 'Sin red',
+  meses: Array(12).fill(''),
+  equipos: [equipoV5()],
+  consumoFuturo: 0,
+  areaLibre: '',
+  sombras: 'No',
+  distancia: '',
+  noches: 1,
+  respaldoW: '',
+  respaldoHoras: ''
+});
+const ofertaInicial = () => ({ kitCodigo: '', formaPago: 'Contado', descuento: 0, autorizacion: '' });
 
 export default function Home() {
   return (
@@ -114,8 +69,27 @@ function IrAVisitas() {
 }
 
 function DimensionadorApp({ perfil, salir }) {
-  // Pestaña activa: 'dimensionador' | 'catalogo' | 'parametros' | 'proyectos'
-  const [activeTab, setActiveTab] = useState('dimensionador');
+  // Pestaña activa: 'cotizador' | 'portafolio' | 'proyectos' | (Preventa) 'ingenieria' | 'parametros'
+  const [activeTab, setActiveTab] = useState('cotizador');
+  const esPreventa = perfil?.rol === 'preventa' || perfil?.rol === 'admin';
+
+  // ---- Cotizador 2027 (motor v5) ----
+  const portafolio = usePortafolio();
+  const [cotizacion, setCotizacion] = useState(() => ({ entrada: entradaInicial(), oferta: ofertaInicial() }));
+  const setEntrada = upd => setCotizacion(c => ({ ...c, entrada: typeof upd === 'function' ? upd(c.entrada) : upd }));
+  const setOferta = upd => setCotizacion(c => ({ ...c, oferta: typeof upd === 'function' ? upd(c.oferta) : upd }));
+  const resultadoV5 = useMemo(
+    () => (portafolio.kits.length ? dimensionarV5(cotizacion.entrada, portafolio.kits, portafolio.parametros) : null),
+    [cotizacion.entrada, portafolio.kits, portafolio.parametros]
+  );
+  const kitCotizado = useMemo(() => {
+    if (!resultadoV5) return null;
+    const codigo = cotizacion.oferta.kitCodigo;
+    return codigo ? resultadoV5.kits.find(k => k.codigo === codigo) || null : resultadoV5.kit;
+  }, [resultadoV5, cotizacion.oferta.kitCodigo]);
+  const precioV5 = useMemo(() => (kitCotizado ? precioOferta(kitCotizado, cotizacion.oferta) : null), [kitCotizado, cotizacion.oferta]);
+  // El método anterior (pestaña Ingeniería) guarda con su propio id para no pisar una cotización 2027
+  const [proyectoIdLegacy, setProyectoIdLegacy] = useState(null);
 
   // Metadatos del cliente
   const [projectMeta, setProjectMeta] = useState({
@@ -404,7 +378,7 @@ function DimensionadorApp({ perfil, salir }) {
         precio_final: calculationData.kitResult?.pricing?.precioContado || calculationData.kitResult?.pricing?.precioFinal || null
       };
 
-      let id = proyectoId;
+      let id = proyectoIdLegacy;
       if (id) {
         const { error } = await supabase.from('proyectos').update(payload).eq('id', id);
         if (error) throw error;
@@ -421,12 +395,12 @@ function DimensionadorApp({ perfil, salir }) {
           .single();
         if (error) throw error;
         id = data.id;
-        setProyectoId(id);
+        setProyectoIdLegacy(id);
       }
 
       setSaveStatus({
         type: 'success',
-        message: proyectoId ? '✓ Cambios guardados en el proyecto.' : '✓ Proyecto guardado con seguimiento activo.'
+        message: proyectoIdLegacy ? '✓ Cambios guardados en el proyecto.' : '✓ Proyecto guardado con seguimiento activo.'
       });
       fetchProyectos();
       return id;
@@ -436,7 +410,45 @@ function DimensionadorApp({ perfil, salir }) {
     }
   };
 
+  // Abre un proyecto: los cotizados con el portafolio 2027 van al cotizador; los
+  // anteriores se abren en Ingeniería (Preventa) o se pasan al cotizador 2027.
   const handleLoadProject = project => {
+    if (project.motor === 'v5' || project.parametros?.motor === 'v5') return cargarProyectoV5(project);
+    if (esPreventa && !confirm(`"${project.cliente || 'Proyecto'}" se cotizó con el método anterior.\n\nAceptar: abrirlo en el cotizador 2027 (al guardarlo queda recotizado con el portafolio 2027).\nCancelar: abrirlo sin cambios en Ingeniería.`)) {
+      return cargarProyectoLegacy(project);
+    }
+    if (!esPreventa) {
+      alert(`"${project.cliente || 'Proyecto'}" se cotizó con el método anterior. Se abre en el cotizador 2027 con sus equipos; revise el consumo y, al guardarlo, quedará recotizado con el portafolio 2027.`);
+    }
+    return cargarProyectoV5(project, { convertir: true });
+  };
+
+  const cargarProyectoV5 = (project, { convertir = false } = {}) => {
+    const guardada = project.parametros?.entrada || {};
+    const equipos = Array.isArray(project.equipos) && project.equipos.length ? project.equipos.map(equipoV5) : [equipoV5()];
+    const meses = Array.isArray(guardada.meses) ? [...guardada.meses, ...Array(12).fill('')].slice(0, 12) : Array(12).fill('');
+    if (convertir && project.parametros?.kwhMonth && !project.parametros?.useTableSum) meses[0] = String(project.parametros.kwhMonth);
+    setCotizacion({
+      entrada: { ...entradaInicial(), ...guardada, meses, equipos },
+      oferta: {
+        ...ofertaInicial(),
+        ...(convertir ? {} : project.parametros?.oferta || {}),
+        ...(project.kit_codigo && !convertir ? { formaPago: project.forma_pago || 'Contado', descuento: Number(project.descuento_pct) || 0, autorizacion: project.descuento_autorizacion || '' } : {})
+      }
+    });
+    setProjectMeta({
+      cliente: project.cliente || '',
+      telefono: project.telefono || '',
+      cedula: project.cedula || '',
+      niu: project.niu || '',
+      ubicacion: project.ubicacion || ''
+    });
+    setProyectoId(project.id);
+    setSaveStatus(null);
+    setActiveTab('cotizador');
+  };
+
+  const cargarProyectoLegacy = project => {
     if (project.parametros) {
       setSiteParams(prev => ({
         ...prev,
@@ -459,10 +471,9 @@ function DimensionadorApp({ perfil, salir }) {
       niu: project.niu || '',
       ubicacion: project.ubicacion || ''
     });
-    setProyectoId(project.id);
+    setProyectoIdLegacy(project.id);
     setSaveStatus(null);
-    setActiveTab('dimensionador');
-    alert(`✓ Proyecto cargado: ${project.cliente || 'Sin nombre'}`);
+    setActiveTab('ingenieria');
   };
 
   const handleDeleteProject = async id => {
@@ -476,6 +487,7 @@ function DimensionadorApp({ perfil, salir }) {
       if (error) throw error;
       setProyectos(prev => prev.filter(p => p.id !== id));
       if (id === proyectoId) setProyectoId(null);
+      if (id === proyectoIdLegacy) setProyectoIdLegacy(null);
     } catch (err) {
       alert('Error al eliminar proyecto: ' + err.message);
     }
@@ -531,7 +543,7 @@ function DimensionadorApp({ perfil, salir }) {
       ubicacion: ''
     });
     setSaveStatus(null);
-    setProyectoId(null);
+    setProyectoIdLegacy(null);
   };
 
   // Descarga automática de la ficha comercial gráfica (PNG) y apertura de WhatsApp
@@ -567,6 +579,168 @@ function DimensionadorApp({ perfil, salir }) {
     window.open(url, '_blank');
   };
 
+  // =========================================================================
+  // COTIZADOR 2027: GUARDAR, NUEVA COTIZACIÓN Y FICHA COMERCIAL
+  // =========================================================================
+  const handleSaveV5 = async () => {
+    const r = resultadoV5;
+    if (!r) {
+      setSaveStatus({ type: 'danger', message: 'El portafolio no ha cargado todavía.' });
+      return null;
+    }
+    const { entrada, oferta } = cotizacion;
+    const conDescuento = oferta.formaPago === 'Contado' && Number(oferta.descuento) > 0;
+    if (conDescuento && !String(oferta.autorizacion || '').trim()) {
+      setSaveStatus({ type: 'danger', message: 'Hay descuento sin autorización escrita registrada: escriba el número o la fecha de la autorización.' });
+      return null;
+    }
+    setSaveStatus({ type: 'muted', message: 'Guardando proyecto…' });
+    const kit = kitCotizado;
+    const { equipos, ...entradaSinEquipos } = entrada;
+    const kitCubre = kit ? r.kits.findIndex(k => k.codigo === kit.codigo) + 1 >= r.indices.tecnico : false;
+    const payload = {
+      cliente: projectMeta.cliente || null,
+      telefono: projectMeta.telefono || null,
+      cedula: projectMeta.cedula || null,
+      niu: projectMeta.niu || null,
+      ubicacion: projectMeta.ubicacion || null,
+      motor: 'v5',
+      parametros: { motor: 'v5', entrada: entradaSinEquipos, oferta },
+      equipos,
+      resultados: {
+        motor: 'v5',
+        // Claves que usan la solicitud de viabilidad, el correo y Telegram
+        consumo_diario_wh: Math.round(r.consumoDisenoDia * 1000),
+        potencia_fv_wp: Math.round(r.kwpNecesario * 1000),
+        num_paneles: kit ? kit.paneles : r.panelesNecesarios,
+        num_baterias: kit ? kit.baterias : null,
+        inversor_w: kit ? Math.round(Number(kit.inversor_kw) * 1000) : Math.round(r.inversorMinKw * 1000),
+        // Detalle del motor v5
+        tipo_sistema: r.tipo,
+        consumo_diseno_kwh_mes: r.consumoDisenoMes,
+        generacion_requerida_kwh_mes: r.generacionRequerida,
+        energia_bateria_kwh: r.energiaBateria,
+        bateria_nominal_kwh: r.bateriaNominal,
+        potencia_simultanea_w: r.potenciaSimultanea,
+        carga_continua_w: r.cargaContinua,
+        inversor_min_kw: r.inversorMinKw,
+        kit_recomendado_codigo: r.kit?.codigo || null,
+        a_la_medida: r.aLaMedida,
+        define_tamano: r.defineTamano,
+        cobertura: r.cobertura,
+        notas: r.notas.map(n => n.texto)
+      },
+      kit_recomendado: kit ? kit.nombre_completo : r.aLaMedida ? 'Proyecto a la medida con Ingeniería' : null,
+      kit_cumple: Boolean(kit && kitCubre && !r.aLaMedida),
+      kit_codigo: kit?.codigo || null,
+      forma_pago: oferta.formaPago,
+      descuento_pct: conDescuento ? Number(oferta.descuento) : 0,
+      descuento_autorizacion: conDescuento ? oferta.autorizacion.trim() : null,
+      // La base de datos recalcula estos valores con el portafolio (trigger calcular_precio_oferta)
+      precio_equipos: precioV5?.lista ?? null,
+      precio_con_descuento: precioV5?.precioVenta ?? null,
+      precio_final: precioV5?.precioVenta ?? null
+    };
+
+    try {
+      let fila;
+      if (proyectoId) {
+        const { data, error } = await supabase.from('proyectos').update(payload).eq('id', proyectoId).select('id, precio_final').single();
+        if (error) throw error;
+        fila = data;
+      } else {
+        const { data, error } = await supabase
+          .from('proyectos')
+          .insert({ ...payload, estado: 'cotizado', fecha_proximo_contacto: sumarDiasBogota(3), notas_seguimiento: '' })
+          .select('id, precio_final')
+          .single();
+        if (error) throw error;
+        fila = data;
+        setProyectoId(fila.id);
+      }
+      // El precio guardado lo calcula la base de datos: si no coincide con la pantalla, se avisa
+      const difiere = kit && precioV5?.precioVenta != null && Number(fila.precio_final) !== Number(precioV5.precioVenta);
+      setSaveStatus(
+        difiere
+          ? { type: 'danger', message: `Guardado, pero el precio registrado es $${Number(fila.precio_final).toLocaleString('es-CO')} (el portafolio cambió o este proyecto conserva el precio con que se cotizó). Revise antes de enviar.` }
+          : { type: 'success', message: proyectoId ? '✓ Cambios guardados.' : '✓ Proyecto guardado con seguimiento activo.' }
+      );
+      fetchProyectos();
+      return fila.id;
+    } catch (err) {
+      setSaveStatus({ type: 'danger', message: 'No se pudo guardar: ' + err.message });
+      return null;
+    }
+  };
+
+  const handleResetV5 = () => {
+    if (!confirm('¿Empezar una cotización nueva? Lo que no esté guardado se pierde.')) return;
+    setCotizacion({ entrada: entradaInicial(), oferta: ofertaInicial() });
+    setProjectMeta({ cliente: '', telefono: '', cedula: '', niu: '', ubicacion: '' });
+    setProyectoId(null);
+    setSaveStatus(null);
+  };
+
+  const handleCardV5 = () => {
+    const kit = kitCotizado;
+    if (!kit || !precioV5?.precioVenta) return;
+    const financiado = cotizacion.oferta.formaPago === 'Financiado';
+    const etiqueta = financiado ? 'PRECIO FINANCIADO (LLAVE EN MANO)' : precioV5.valorDescuento > 0 ? 'PRECIO DE CONTADO CON DESCUENTO' : 'PRECIO DE CONTADO (LLAVE EN MANO)';
+    const kitTarjeta = {
+      id: `Kit ${kit.codigo}`,
+      nombre: kit.nombre,
+      paneles: kit.paneles,
+      panelW: Number(kit.panel_w),
+      totalWp: Math.round(kit.kwp * 1000),
+      inversor: kit.inversor,
+      inversorW: Math.round(Number(kit.inversor_kw) * 1000),
+      bateriaCant: kit.baterias,
+      bateriaModelo: `Batería litio LFP de ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
+      totalBateriaKwh: kit.bateria_total_kwh
+    };
+    downloadCommercialCardPNG(projectMeta, {}, { kit: kitTarjeta }, {}, { precio: precioV5.precioVenta, etiquetaPrecio: etiqueta, especificacionesGenericas: true });
+
+    const lines = [
+      '*PROPUESTA COMERCIAL — SINERGY SOLUCIONES INTEGRALES*',
+      '',
+      `👤 *Cliente:* ${projectMeta.cliente || 'Estimado cliente'}`,
+      `📍 *Ubicación:* ${projectMeta.ubicacion || 'Colombia'}`,
+      `☀️ *Sistema:* ${kit.nombre_completo}`,
+      `⚡ *Paneles:* ${kit.paneles} de ${kit.panel_w} W (${kit.kwp.toLocaleString('es-CO', { maximumFractionDigits: 2 })} kWp)`,
+      `🔋 *Baterías:* ${kit.baterias} × ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
+      `🔌 *Inversor:* ${kit.inversor}`,
+      `📈 *Generación estimada:* ${Math.round(kit.generacion_mes).toLocaleString('es-CO')} kWh/mes (referencia, no garantía)`,
+      '',
+      `💰 *${financiado ? 'Precio financiado' : 'Precio de contado'} (llave en mano):* $${Number(precioV5.precioVenta).toLocaleString('es-CO')} COP`,
+      '',
+      '_Propuesta preliminar sujeta a visita técnica. Sinergy Soluciones Integrales._'
+    ];
+    const texto = encodeURIComponent(lines.join('\n'));
+    const phone = projectMeta.telefono ? projectMeta.telefono.replace(/\D/g, '') : '';
+    const cleanPhone = phone ? (phone.startsWith('57') ? phone : `57${phone}`) : '';
+    window.open(cleanPhone ? `https://wa.me/${cleanPhone}?text=${texto}` : `https://wa.me/?text=${texto}`, '_blank');
+  };
+
+  const enIngenieria = activeTab === 'ingenieria';
+  const datosViabilidad = enIngenieria
+    ? {
+        kitNombre: calculationData.kitResult?.kit ? calculationData.kitResult.kit.nombre : 'A la medida',
+        lineas: [
+          `${calculationData.calculo?.numPaneles} paneles · ${calculationData.calculo?.numBatteries} baterías · inversor ${fmt(calculationData.calculo?.inverterW)} W`
+        ],
+        proyectoId: proyectoIdLegacy
+      }
+    : {
+        kitNombre: kitCotizado ? kitCotizado.nombre_completo : resultadoV5?.aLaMedida ? 'Proyecto a la medida con Ingeniería' : 'Sin kit',
+        lineas: kitCotizado
+          ? [
+              `${kitCotizado.paneles} paneles de ${kitCotizado.panel_w} W · ${kitCotizado.inversor} · ${kitCotizado.baterias} × ${kitCotizado.kwh_bateria} kWh`,
+              `Consumo de diseño ${Math.round(resultadoV5?.consumoDisenoMes || 0)} kWh/mes · ${(resultadoV5?.equipos?.hayMotor ? 'con motores' : 'sin motores')}`
+            ]
+          : [],
+        proyectoId
+      };
+
   const handleOpenViability = () => {
     if (!projectMeta.cliente?.trim()) {
       alert('Escribe al menos el nombre del cliente antes de solicitar la viabilidad.');
@@ -585,21 +759,15 @@ function DimensionadorApp({ perfil, salir }) {
         setProjectMeta={setProjectMeta}
         perfil={perfil}
         onLogout={salir}
-        proyectoId={proyectoId}
+        proyectoId={enIngenieria ? proyectoIdLegacy : proyectoId}
       />
 
       <ViabilityModal
         isOpen={viabilityOpen}
         onClose={() => setViabilityOpen(false)}
-        onEnsureSaved={handleSaveCloud}
+        onEnsureSaved={enIngenieria ? handleSaveCloud : handleSaveV5}
         onSent={fetchProyectos}
-        projectData={{
-          cliente: projectMeta.cliente,
-          ubicacion: projectMeta.ubicacion,
-          calculo: calculationData.calculo,
-          kitResult: calculationData.kitResult,
-          proyectoId
-        }}
+        projectData={{ cliente: projectMeta.cliente, ubicacion: projectMeta.ubicacion, ...datosViabilidad }}
       />
 
       {/* ======================================================== */}
@@ -608,67 +776,60 @@ function DimensionadorApp({ perfil, salir }) {
       <div className="bg-white border-b border-border sticky top-0 z-20 shadow-2xs">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-7 flex items-center justify-between overflow-x-auto">
           <nav className="flex space-x-1 sm:space-x-3 py-2.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('dimensionador')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                activeTab === 'dimensionador'
-                  ? 'bg-brand-blue text-white shadow-xs'
-                  : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
-              }`}
-            >
-              <span>⚡</span> Dimensionador Solar
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('catalogo')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                activeTab === 'catalogo'
-                  ? 'bg-brand-blue text-white shadow-xs'
-                  : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
-              }`}
-            >
-              <span>📦</span> Catálogo de Kits (10 Kits)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('parametros')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                activeTab === 'parametros'
-                  ? 'bg-brand-blue text-white shadow-xs'
-                  : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
-              }`}
-            >
-              <span>⚙️</span> Parámetros e Instalación
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('proyectos')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                activeTab === 'proyectos'
-                  ? 'bg-brand-blue text-white shadow-xs'
-                  : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
-              }`}
-            >
-              <span>📁</span> Proyectos y CRM
-              {proyectos.length !== 0 && (
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                  activeTab === 'proyectos' ? 'bg-white text-brand-blue font-bold' : 'bg-brand-blue text-white'
-                }`}>
-                  {proyectos.length}
-                </span>
-              )}
-            </button>
+            {[
+              { id: 'cotizador', icono: '⚡', texto: 'Cotizador 2027' },
+              { id: 'portafolio', icono: '📦', texto: 'Portafolio 2027' },
+              { id: 'proyectos', icono: '📁', texto: 'Proyectos y CRM', contador: proyectos.length },
+              ...(esPreventa
+                ? [
+                    { id: 'ingenieria', icono: '🛠️', texto: 'Ingeniería (método anterior)' },
+                    { id: 'parametros', icono: '⚙️', texto: 'Costos e instalación' }
+                  ]
+                : [])
+            ].map(t => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap ${
+                  activeTab === t.id ? 'bg-brand-blue text-white shadow-xs' : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
+                }`}
+              >
+                <span>{t.icono}</span> {t.texto}
+                {t.contador ? (
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === t.id ? 'bg-white text-brand-blue font-bold' : 'bg-brand-blue text-white'}`}>
+                    {t.contador}
+                  </span>
+                ) : null}
+              </button>
+            ))}
           </nav>
         </div>
       </div>
 
       {/* Contenido según la pestaña activa */}
       <div className="flex-1">
-        {activeTab === 'dimensionador' && (
+        {activeTab === 'cotizador' && (
+          <CotizadorV5
+            entrada={cotizacion.entrada}
+            setEntrada={setEntrada}
+            oferta={cotizacion.oferta}
+            setOferta={setOferta}
+            resultado={resultadoV5}
+            kitCotizado={kitCotizado}
+            precio={precioV5}
+            portafolio={portafolio}
+            onSave={handleSaveV5}
+            onViability={handleOpenViability}
+            onCard={handleCardV5}
+            onReset={handleResetV5}
+            saveStatus={saveStatus}
+          />
+        )}
+
+        {activeTab === 'portafolio' && <PortafolioView portafolio={portafolio} perfil={perfil} />}
+
+        {esPreventa && activeTab === 'ingenieria' && (
           <DimensionadorTab
             siteParams={siteParams}
             setSiteParams={setSiteParams}
@@ -690,9 +851,7 @@ function DimensionadorApp({ perfil, salir }) {
           />
         )}
 
-        {activeTab === 'catalogo' && <CatalogoView />}
-
-        {activeTab === 'parametros' && (
+        {esPreventa && activeTab === 'parametros' && (
           <ParametrosTab
             businessParams={businessParams}
             setBusinessParams={setBusinessParams}
