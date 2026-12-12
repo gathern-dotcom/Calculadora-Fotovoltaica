@@ -42,3 +42,21 @@ Ejemplo del Excel: con C1 el inversor mínimo pasa de 1,77 a 1,93 kW; el kit rec
 - Los costos de compra y multiplicadores del método anterior todavía viajan en el código de la página (como antes de esta fase), aunque Comercial ya no los vea en pantalla. Moverlos a una ruta del servidor solo para Preventa.
 - Los proyectos anteriores guardaron el costo de los equipos en `precio_equipos` y el margen en `resultados`; cualquier rol con acceso a proyectos puede leerlos. Limpiar esos campos o restringirlos.
 - Comisiones del asesor (registro de ventas, recaudo y meta anual).
+
+## Fase 3.1 — Cotizador más claro para los asesores
+
+- **Pasos en orden** (1. sistema, 2. factura, 3. equipos, 4. sitio), después los **avisos** y **la propuesta al final**.
+- **Resumen en palabras sencillas** de por qué sale ese kit; el cálculo técnico queda plegado "para Ingeniería".
+- **Avisos agrupados**: *Corrija antes de cotizar* (rojo), *Confirme con el cliente* (amarillo), *Para tener en cuenta* (gris).
+- **Barra inferior** con el kit y el precio mientras se llenan los pasos.
+- **Equipos típicos** (`lib/equipos-tipicos.js`): 33 equipos comunes en vivienda rural y fincas con potencia, horas, horas de noche, días, simultaneidad y motor promedio. Se agregan con un toque, quedan marcados "típico" hasta que se cambie la potencia, y pasan a la visita de campo con la nota de confirmar la placa.
+- **Celular**: los equipos se muestran como tarjetas en lugar de tabla.
+
+Correcciones nuevas del motor (con las correcciones apagadas sigue 30/30 idéntico al Excel):
+
+| | Qué hace |
+| --- | --- |
+| C4 | Aviso cuando el kit genera más de 3 veces lo que el cliente necesita. |
+| C5 | Servicio trifásico: no se muestra kit ni precio (proyecto a la medida). |
+| C6 | Meses de 10.000 kWh o más: aviso de que probablemente se escribió el valor en pesos. |
+| C7 | Aviso con los equipos que conservan el consumo típico, para confirmarlos. |
