@@ -1,6 +1,7 @@
 // Pruebas de lib/factura.js (lectura de factura por IA → datos revisados).
 // Uso: npm run verificar:factura
 import assert from 'assert/strict';
+import fs from 'fs';
 import { aNumero, normalizarFactura, mesesParaCotizador, resumenFactura, ahorroMensual } from '../lib/factura.js';
 import { leerFacturaGemini, validarArchivos, ErrorFactura } from '../lib/gemini-factura.js';
 
@@ -145,6 +146,40 @@ prueba('ahorro mensual de referencia', () => {
   assert.equal(ahorroMensual(850, 200, 180), 153000); // no ahorra más de lo que consume
   assert.equal(ahorroMensual(850, 150, 180), 127500);
   assert.equal(ahorroMensual(null, 150, 180), null);
+});
+
+// ---------- Facturas reales de Electrohuila (transcritas, anonimizadas) ----------
+const reales = JSON.parse(fs.readFileSync(new URL('./facturas-electrohuila.json', import.meta.url))).casos;
+for (const c of reales) {
+  prueba(`Electrohuila: ${c.nombre}`, () => {
+    const f = normalizarFactura(c.raw);
+    assert.equal(f.periodicidad, c.esperado.periodicidad);
+    assert.deepEqual(f.meses.map(m => m.kwh), c.esperado.meses);
+    assert.ok(Math.abs(f.tarifa - c.esperado.tarifa) < 0.01, `tarifa ${f.tarifa} ≠ ${c.esperado.tarifa}`);
+    assert.deepEqual(niveles(f).sort(), [...c.esperado.avisos].sort());
+    assert.equal(JSON.stringify(f).includes('Cédula') || JSON.stringify(f).includes('c.c.'), false);
+  });
+}
+
+prueba('bimestral detectado aunque la IA no lo diga (historial de dos en dos)', () => {
+  const raw = { ...reales[0].raw, periodicidad: null, periodo_desde: null, periodo_hasta: null };
+  const f = normalizarFactura(raw);
+  assert.equal(f.periodicidad, 'bimestral');
+  assert.equal(f.meses[0].kwh, 341);
+});
+
+prueba('bimestral detectado por días (58 días)', () => {
+  const raw = { ...reales[0].raw, periodicidad: null, historico: [] };
+  assert.equal(normalizarFactura(raw).meses[0].kwh, 341);
+});
+
+prueba('periodo actual repetido con etiqueta del mes facturado (OCT) se quita', () => {
+  const raw = { ...reales[0].raw, historico: [{ periodo: '2026-10', kwh: 682 }, ...reales[0].raw.historico] };
+  assert.equal(normalizarFactura(raw).meses.length, 7);
+});
+
+prueba('estrato "3-Medio Bajo" → 3', () => {
+  assert.equal(normalizarFactura(reales[2].raw).estrato, 3);
 });
 
 // ---------- Conexión con Gemini (fetch simulado) ----------

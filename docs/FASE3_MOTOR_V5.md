@@ -89,6 +89,16 @@ En el **Paso 2** del cotizador (cuando el predio tiene red) hay dos botones: **�
 5. **Usar estos datos** llena los meses (reemplaza los escritos) y guarda con el proyecto un resumen: operador, cuenta, estrato, clase, zona, periodo, días, tarifa y total.
 6. Con la tarifa real, la propuesta muestra el **ahorro mensual de referencia** = mín(generación del kit, consumo) × tarifa.
 
-Necesita internet. Sin señal, el asesor escribe los kWh a mano. Pruebas: `npm run verificar:factura` (22 casos, con Gemini simulado).
+Necesita internet. Sin señal, el asesor escribe los kWh a mano.
 
-**Pendiente:** ajustar la lectura con facturas reales de los operadores con los que trabaja Sinergy.
+### Ajustes con facturas reales de Electrohuila
+
+Probado con 5 facturas reales (transcritas sin datos personales en `pruebas/facturas-electrohuila.json`):
+
+- **Tirilla rural = facturación bimestral.** El historial va de dos en dos meses (OCT, AGO, JUN…) y Electrohuila liquida el consumo en dos mitades. La app lo detecta (por lo que diga la IA, por los ~60 días del periodo o por el historial de dos en dos) y **divide cada valor entre 2**. Sin esto, el cliente rural se dimensionaba al doble.
+- **Hoja carta urbana/comercial**: historial en dos columnas Año/Mes/Consumo, hasta 12 meses.
+- **Tarifa real del cliente** = (Consumo Periodo − Subsidio + Contribución) ÷ kWh. Así un estrato 3 paga ~$890/kWh, aunque el costo unitario sea ~$1.018, y un comercial paga ~$1.187 con la contribución del 20 %. Se verifica que costo unitario × kWh cuadre con el Consumo Periodo.
+- **Meta de consumo (Res. CREG 101 120 de 2026)** y el cobro "CA creg 101 120" por superarla: se muestran como dato para el asesor.
+- Estrato escrito como "3-Medio Bajo" → 3. La "Zona" de Electrohuila (CENTRO, SUR) es una región: no indica urbana o rural.
+
+Pruebas: `npm run verificar:factura` (31 casos, con Gemini simulado).

@@ -148,14 +148,17 @@ export default function EscanearFactura({ entrada, setEntrada }) {
             <Dato k="Estrato" v={f.estrato} />
             <Dato k="Clase" v={[f.clase, f.zona].filter(Boolean).join(' · ') || null} />
             <Dato k="Periodo" v={f.periodo.desde || f.periodo.hasta ? `${f.periodo.desde || '?'} a ${f.periodo.hasta || '?'}` : null} />
-            <Dato k="Días facturados" v={f.dias} />
-            <Dato k="Tarifa" v={f.tarifa ? `$${num(f.tarifa)}/kWh` : null} dudoso={f.avisos.some(a => a.campo === 'tarifa_kwh')} />
+            <Dato k="Facturación" v={f.periodicidad === 'bimestral' ? `Cada 2 meses${f.dias ? ` (${f.dias} días)` : ''}` : `Mensual${f.dias ? ` (${f.dias} días)` : ''}`} />
+            <Dato k="Costo unitario" v={f.costoUnitario ? `$${num(f.costoUnitario)}/kWh` : null} />
+            <Dato k={f.subsidio ? 'Paga por kWh (con subsidio)' : f.contribucion ? 'Paga por kWh (con contribución)' : 'Paga por kWh'} v={f.tarifa ? `$${num(f.tarifa)}` : null} dudoso={f.avisos.some(a => a.campo === 'tarifa_kwh')} />
             <Dato k="Total a pagar" v={f.valorTotal ? `$${num(f.valorTotal)}` : null} />
           </dl>
 
           {f.meses.length > 0 ? (
             <>
-              <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Consumo por mes (kWh) · amarillo: confirmar · rojo: corregir</p>
+              <p className="text-xs font-semibold text-brand-text mt-3 mb-1">
+                Consumo por mes (kWh){f.periodicidad === 'bimestral' ? ', ya dividido entre 2 porque la factura es de dos meses' : ''} · amarillo: confirmar · rojo: corregir
+              </p>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {f.meses.map((m, i) => {
                   const pesos = (aNumero(valores[i]) ?? 0) >= LIMITES_FACTURA.kwhPesos;

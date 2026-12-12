@@ -1,0 +1,100 @@
+{
+  "_nota": "Transcripción de 5 facturas reales de Electrohuila (nov. 2026), tal como debería devolverlas la IA. SIN datos personales: números de cuenta inventados, sin nombre, cédula ni dirección. 'esperado' es el consumo MENSUAL que debe llegar al cotizador.",
+  "casos": [
+    {
+      "nombre": "Tirilla rural bimestral, estrato 3, con subsidio",
+      "raw": {
+        "es_factura_energia": true, "operador": "Electrohuila", "numero_cuenta": "800000001", "estrato": 3,
+        "clase_servicio": null, "tipo_conexion": null, "zona": "Rural",
+        "periodicidad": "bimestral", "periodo_mes": "2026-10",
+        "periodo_desde": "2026-09-10", "periodo_hasta": "2026-11-07", "dias_facturados": null,
+        "consumo_kwh": 682,
+        "historico": [
+          { "periodo": "2026-08", "kwh": 778 }, { "periodo": "2026-06", "kwh": 804 }, { "periodo": "2026-04", "kwh": 800 },
+          { "periodo": "2026-02", "kwh": 656 }, { "periodo": "2025-12", "kwh": 1141 }, { "periodo": "2025-10", "kwh": 736 }
+        ],
+        "costo_unitario": 948.1613, "valor_consumo": 646533, "subsidio": 36972, "contribucion": 0,
+        "meta_kwh": null, "cargo_meta": null, "valor_total": 658330,
+        "lectura_dudosa": [], "calidad_imagen": "regular"
+      },
+      "esperado": { "periodicidad": "bimestral", "meses": [341, 389, 402, 400, 328, 570.5, 368], "tarifa": 893.78, "avisos": ["info:periodicidad"] }
+    },
+    {
+      "nombre": "Tirilla rural bimestral, estrato 4, PDF escaneado",
+      "raw": {
+        "es_factura_energia": true, "operador": "Electrohuila", "numero_cuenta": "800000002", "estrato": 4,
+        "clase_servicio": "Residencial", "tipo_conexion": null, "zona": "Rural",
+        "periodicidad": "bimestral", "periodo_mes": "2026-10",
+        "periodo_desde": "2026-09-18", "periodo_hasta": "2026-11-07", "dias_facturados": null,
+        "consumo_kwh": 1408,
+        "historico": [
+          { "periodo": "2026-08", "kwh": 1395 }, { "periodo": "2026-06", "kwh": 1402 }, { "periodo": "2026-04", "kwh": 1378 },
+          { "periodo": "2026-02", "kwh": 1145 }, { "periodo": "2025-12", "kwh": 1681 }, { "periodo": "2025-10", "kwh": 1467 }
+        ],
+        "costo_unitario": 988.7927, "valor_consumo": 1395527, "subsidio": 0, "contribucion": 0,
+        "meta_kwh": 1494.36, "cargo_meta": null, "valor_total": 1507170,
+        "lectura_dudosa": [], "calidad_imagen": "buena"
+      },
+      "esperado": { "periodicidad": "bimestral", "meses": [704, 697.5, 701, 689, 572.5, 840.5, 733.5], "tarifa": 991.14, "avisos": ["info:periodicidad", "info:meta_kwh"] }
+    },
+    {
+      "nombre": "Carta urbana mensual, estrato 3, histórico a dos columnas",
+      "raw": {
+        "es_factura_energia": true, "operador": "Electrohuila", "numero_cuenta": "800000003", "estrato": "3-Medio Bajo",
+        "clase_servicio": "Residencial", "tipo_conexion": null, "zona": "Urbana",
+        "periodicidad": "mensual", "periodo_mes": "2026-09",
+        "periodo_desde": "2026-08-14", "periodo_hasta": "2026-09-15", "dias_facturados": null,
+        "consumo_kwh": 153,
+        "historico": [
+          { "periodo": "2026-08", "kwh": 144 }, { "periodo": "2026-07", "kwh": 136 }, { "periodo": "2026-06", "kwh": 130 },
+          { "periodo": "2026-05", "kwh": 124 }, { "periodo": "2026-04", "kwh": 158 }, { "periodo": "2026-03", "kwh": 131 },
+          { "periodo": "2026-02", "kwh": 136 }, { "periodo": "2026-01", "kwh": 138 }, { "periodo": "2025-12", "kwh": 140 },
+          { "periodo": "2025-11", "kwh": 140 }, { "periodo": "2025-10", "kwh": 137 }, { "periodo": "2025-09", "kwh": 131 }
+        ],
+        "costo_unitario": 1017.78, "valor_consumo": 155720, "subsidio": 19847, "contribucion": 0,
+        "meta_kwh": 173.1, "cargo_meta": null, "valor_total": 157610,
+        "lectura_dudosa": [], "calidad_imagen": "regular"
+      },
+      "esperado": { "periodicidad": "mensual", "meses": [153, 144, 136, 130, 124, 158, 131, 136, 138, 140, 140, 137], "tarifa": 888.06, "avisos": ["info:meta_kwh"] }
+    },
+    {
+      "nombre": "Carta comercial, contribución y cobro por exceder la meta (medidor 1)",
+      "raw": {
+        "es_factura_energia": true, "operador": "Electrohuila", "numero_cuenta": "800000004", "estrato": null,
+        "clase_servicio": "Comercial", "tipo_conexion": null, "zona": "Urbana",
+        "periodicidad": "mensual", "periodo_mes": "2026-11",
+        "periodo_desde": "2026-10-09", "periodo_hasta": "2026-11-09", "dias_facturados": null,
+        "consumo_kwh": 2668,
+        "historico": [
+          { "periodo": "2026-10", "kwh": 1980 }, { "periodo": "2026-09", "kwh": 1882 }, { "periodo": "2026-08", "kwh": 1925 },
+          { "periodo": "2026-07", "kwh": 1605 }, { "periodo": "2026-06", "kwh": 862 }, { "periodo": "2026-05", "kwh": 1210 },
+          { "periodo": "2026-04", "kwh": 890 }, { "periodo": "2026-03", "kwh": 1318 }, { "periodo": "2026-02", "kwh": 2083 },
+          { "periodo": "2026-01", "kwh": 871 }, { "periodo": "2025-12", "kwh": 1134 }
+        ],
+        "costo_unitario": 988.79, "valor_consumo": 2638099, "subsidio": 0, "contribucion": 527620,
+        "meta_kwh": 1250.23, "cargo_meta": 504680, "valor_total": 4188460,
+        "lectura_dudosa": [], "calidad_imagen": "buena"
+      },
+      "esperado": { "periodicidad": "mensual", "meses": [2668, 1980, 1882, 1925, 1605, 862, 1210, 890, 1318, 2083, 871, 1134], "tarifa": 1186.55, "avisos": ["info:clase_servicio", "info:meta_kwh"] }
+    },
+    {
+      "nombre": "Carta comercial, mismo cliente (medidor 2)",
+      "raw": {
+        "es_factura_energia": true, "operador": "Electrohuila", "numero_cuenta": "800000005", "estrato": null,
+        "clase_servicio": "Comercial", "tipo_conexion": null, "zona": "Urbana",
+        "periodicidad": "mensual", "periodo_mes": "2026-11",
+        "periodo_desde": "2026-10-09", "periodo_hasta": "2026-11-09", "dias_facturados": null,
+        "consumo_kwh": 3174,
+        "historico": [
+          { "periodo": "2026-10", "kwh": 3408 }, { "periodo": "2026-09", "kwh": 3612 }, { "periodo": "2026-08", "kwh": 3911 },
+          { "periodo": "2026-07", "kwh": 2779 }, { "periodo": "2026-06", "kwh": 883 }, { "periodo": "2026-05", "kwh": 1119 },
+          { "periodo": "2026-04", "kwh": 1195 }, { "periodo": "2026-03", "kwh": 1138 }, { "periodo": "2026-02", "kwh": 2460 }
+        ],
+        "costo_unitario": 988.79, "valor_consumo": 3138428, "subsidio": 0, "contribucion": 627686,
+        "meta_kwh": 1259.84, "cargo_meta": 1687569, "valor_total": 6046800,
+        "lectura_dudosa": [], "calidad_imagen": "buena"
+      },
+      "esperado": { "periodicidad": "mensual", "meses": [3174, 3408, 3612, 3911, 2779, 883, 1119, 1195, 1138, 2460], "tarifa": 1186.55, "avisos": ["info:clase_servicio", "info:meta_kwh"] }
+    }
+  ]
+}
