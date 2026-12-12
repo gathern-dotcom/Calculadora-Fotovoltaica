@@ -1,0 +1,44 @@
+# Fase 3 — Motor v5 y portafolio 2027
+
+## Qué cambia
+
+- **Cotizador 2027** (pestaña por defecto): réplica de `Calculadora_Fotovoltaica_Sinergy_2027_v5`. Mismas secciones, mismas fórmulas y mismas notas para el asesor: factura de 12 meses, listado de equipos con horas de noche, días al mes, simultaneidad y motores; kit más pequeño que cumple generación, inversor y baterías; salto al siguiente kit disponible; precio de contado o financiado y descuento autorizado.
+- **Portafolio 2027** en Supabase (`portafolio_kits` y `parametros_motor`). Todos los roles lo ven; solo **admin** edita precios, descuento máximo y estado desde la pestaña *Portafolio 2027*. Los precios incluyen instalación.
+- **Precio calculado por la base de datos** (trigger `calcular_precio_oferta`): el precio de venta se recalcula con el portafolio; un descuento mayor al tope del kit, un descuento sin autorización o un descuento en venta financiada se rechazan, aunque alguien manipule la app.
+- El precio queda **fijado al cotizar**: si Dirección cambia el portafolio, una cotización ya guardada conserva su precio hasta que se cambie su kit, forma de pago o descuento.
+- **Costos y márgenes solo para Preventa y admin**: el método anterior (sistema optimizado, costos de compra, instalación y márgenes) queda en las pestañas *Ingeniería (método anterior)* y *Costos e instalación*, ocultas para Comercial.
+- Se eliminan el precio referido y el catálogo con precios 2026. La instalación ya no se suma a los kits (va incluida en el precio 2027).
+
+## Correcciones frente al Excel v5
+
+| | Excel v5 | App |
+| --- | --- | --- |
+| C1. Inversor | La carga continua solo suma los equipos marcados "funciona al mismo tiempo". | Suma además el equipo no simultáneo más grande (plancha, ducha, lavadora), que se prende con el resto encendido. |
+| C2. Factura vs. listado | Sin alerta. | Nota si difieren más de 30 %. |
+| C3. Aislado sin red | Pide "confirmar con la factura". | Pide confirmar el listado y el consumo de la planta eléctrica (no hay factura). |
+
+Ejemplo del Excel: con C1 el inversor mínimo pasa de 1,77 a 1,93 kW; el kit recomendado sigue siendo el Kit 05.
+
+## Verificación
+
+- `npm run verificar:motor` compara el motor contra **30 escenarios recalculados con el Excel original** (correcciones apagadas). Resultado: **30/30 idénticos** (valores, kit, "lo que define el tamaño" y texto de las notas).
+- Migraciones 001–004 ejecutadas dos veces sobre PostgreSQL 16 con un esquema equivalente al de Supabase, y 15 pruebas por rol del trigger y las reglas RLS.
+- Prueba de punta a punta en el navegador con la base de datos local: cotización del ejemplo, bloqueo de descuento sin autorización, precio guardado $23.332.000 (5 %) y $26.989.011 (financiado) sobre el mismo proyecto, solicitud de viabilidad, apertura de proyectos anteriores y edición del portafolio por admin.
+
+## Puesta en marcha
+
+1. Fusionar y esperar la publicación en Vercel.
+2. En Supabase → SQL Editor, ejecutar `supabase/migrations/004_motor_v5_portafolio.sql`.
+3. Revisar en *Portafolio 2027* que los 10 kits y sus precios son los vigentes.
+
+## Proyectos anteriores
+
+- Los guardados con el método anterior **no se modifican** al ejecutar la migración.
+- Al abrirlos, Comercial los ve en el cotizador 2027 con sus equipos y el consumo en el Mes 1; al guardarlos quedan recotizados con el portafolio 2027.
+- Preventa elige: abrirlos en el cotizador 2027 o sin cambios en *Ingeniería*.
+
+## Pendiente (fase siguiente)
+
+- Los costos de compra y multiplicadores del método anterior todavía viajan en el código de la página (como antes de esta fase), aunque Comercial ya no los vea en pantalla. Moverlos a una ruta del servidor solo para Preventa.
+- Los proyectos anteriores guardaron el costo de los equipos en `precio_equipos` y el margen en `resultados`; cualquier rol con acceso a proyectos puede leerlos. Limpiar esos campos o restringirlos.
+- Comisiones del asesor (registro de ventas, recaudo y meta anual).

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { fmt } from '../lib/solar-engine';
 import { apiFetch } from '../lib/api';
 
 // Solicitud de viabilidad: guarda el proyecto si hace falta, lo pasa a estado
@@ -14,7 +13,7 @@ export default function ViabilityModal({ isOpen, onClose, projectData, onEnsureS
 
   if (!isOpen) return null;
 
-  const { cliente, ubicacion, calculo, kitResult, proyectoId } = projectData;
+  const { cliente, ubicacion, kitNombre, lineas = [], proyectoId } = projectData;
 
   const cerrar = () => {
     setStatus(null);
@@ -70,8 +69,13 @@ export default function ViabilityModal({ isOpen, onClose, projectData, onEnsureS
             <span className="font-bold text-brand-blue block mb-1">Prediseño que verá Infraestructura</span>
             <p className="m-0">
               <strong>Cliente:</strong> {cliente || 'Sin nombre'} ({ubicacion || 'sin ubicación'})<br />
-              <strong>Kit:</strong> {kitResult?.kit ? kitResult.kit.nombre : 'A la medida'}<br />
-              <strong>Sistema:</strong> {calculo?.numPaneles} paneles · {calculo?.numBatteries} baterías · inversor {fmt(calculo?.inverterW)} W
+              <strong>Kit:</strong> {kitNombre || 'A la medida'}
+              {lineas.map((l, i) => (
+                <span key={i}>
+                  <br />
+                  {l}
+                </span>
+              ))}
             </p>
             <p className="m-0 mt-2 text-brand-muted">
               {proyectoId
