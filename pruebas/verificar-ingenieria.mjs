@@ -8,7 +8,7 @@ import { dimensionarV5 } from '../lib/motor-v5.js';
 // Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
 const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
 const cat = {};
-for (const f of ['005_catalogo_equipos.sql', '006_baterias_reglas_sinergy.sql', '007_precios_y_aprobacion_ingenieria.sql', '009_paralelo_trifasico.sql']) {
+for (const f of ['005_catalogo_equipos.sql', '006_baterias_reglas_sinergy.sql', '007_precios_y_aprobacion_ingenieria.sql', '009_paralelo_trifasico.sql', '010_sosen_15k_placa.sql']) {
   const sql = leer(f);
   for (const m of sql.matchAll(/\('(panel|inversor|bateria)', '[^']+', '([^']+)', '[^']+',\s*'(\{.+?\})'/gs)) {
     cat[m[2]] = { tipo: m[1], modelo: m[2], specs: JSON.parse(m[3]), activo: !m[0].includes("false, 'FO") };
@@ -401,6 +401,14 @@ prueba('cambios para el asesor y costo con 2 inversores', () => {
   assert.match(r.cambios.find(c => c.startsWith('Inversor')), /2 × Sosen 10 kW \(2 equipos en paralelo\)/);
   assert.match(r.equipos[3], /Inv\. 1 → MPPT 1: 10 · MPPT 2: 10 \| Inv\. 2 →/);
   assert.equal(costoEquipos(eq, [{ codigo: 'FO400', precio: 7485500, precio_iva: 7485500 }]).lineas.find(l => l.codigo === 'FO400').cantidad, 2);
+});
+
+prueba('Sosen 15 kW con la placa: MPPT hasta 520 V, batería 275 A; diseño sigue en 525 V', () => {
+  assert.deepEqual([S15.specs.v_dc_max, S15.specs.v_mppt_max, S15.specs.i_bateria_max], [525, 520, 275]);
+  assert.equal(rangoSerie(P585, S15, C5).max, 9, '585 W: sigue máximo 9 por string');
+  assert.equal(cat['SSE-HL12K-P2SA'].specs.v_mppt_max, 480, 'los demás P2SA no cambian');
+  const r = validarBaterias(S15, cat['LC230-512'], 1);
+  assert.ok(r.avisos.some(a => /15 kW/.test(a.texto)));
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);
