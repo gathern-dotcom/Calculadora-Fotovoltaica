@@ -124,9 +124,9 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
       <Paso n="2" titulo="Consumo de la factura (kWh por mes)">
         <p className="text-xs text-brand-muted mt-0">
           Escanee la factura o escriba los <strong>kWh</strong> (no los pesos). Lo ideal son 12 meses; mínimo 6.{' '}
-          {entrada.servicio === 'Sin red' ? 'El predio no tiene red, así que no hay factura: déjelo vacío y use el paso 3.' : '¿No tiene la factura? Déjelo vacío y use el paso 3.'}
+          {entrada.servicio === 'Sin red' ? 'Si el predio no tiene red no hay factura: déjelo vacío y use el paso 3. Si tiene factura, escanéela.' : '¿No tiene la factura? Déjelo vacío y use el paso 3.'}
         </p>
-        {entrada.servicio !== 'Sin red' && <EscanearFactura entrada={entrada} setEntrada={setEntrada} />}
+        <EscanearFactura entrada={entrada} setEntrada={setEntrada} />
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {entrada.meses.map((m, i) => (
             <Campo key={i} label={`Mes ${i + 1}`}>

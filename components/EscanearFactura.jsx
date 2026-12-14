@@ -56,6 +56,8 @@ export default function EscanearFactura({ entrada, setEntrada }) {
   const [valores, setValores] = useState([]); // kWh editables
   const [cambiarServicio, setCambiarServicio] = useState(true);
 
+  // Si hay factura hay red: si la factura no dice la conexión, se propone monofásico (lo más común en vivienda)
+  const sugerido = leida ? leida.servicioSugerido || (entrada.servicio === 'Sin red' ? 'Monofásico 120 V' : null) : null;
   const mesesEscritos = (entrada.meses || []).filter(m => String(m).trim() !== '').length;
 
   const analizar = async lista => {
@@ -91,7 +93,7 @@ export default function EscanearFactura({ entrada, setEntrada }) {
   const usar = () => {
     const meses = mesesParaCotizador(valores);
     const usados = meses.filter(Boolean).length;
-    const servicio = cambiarServicio && leida.servicioSugerido ? leida.servicioSugerido : null;
+    const servicio = cambiarServicio && sugerido ? sugerido : null;
     setEntrada(e => ({ ...e, meses, factura: resumenFactura(leida, usados), ...(servicio ? { servicio } : {}) }));
     setEstado({ tipo: 'success', mensaje: `Se pasaron ${usados} mes(es) de la factura${servicio && servicio !== entrada.servicio ? ` y el servicio quedó en "${servicio}"` : ''}. Puede corregir cualquier valor abajo.` });
     setLeida(null);
@@ -106,7 +108,7 @@ export default function EscanearFactura({ entrada, setEntrada }) {
   const grupos = f ? ['corregir', 'confirmar', 'info'].map(n => ({ n, items: f.avisos.filter(a => a.nivel === n) })).filter(g => g.items.length) : [];
   const estiloAviso = { corregir: 'border-red-300 bg-red-50 text-red-800', confirmar: 'border-amber-300 bg-amber-50 text-amber-900', info: 'border-gray-200 bg-gray-50 text-gray-700' };
   const tituloAviso = { corregir: 'Corregir', confirmar: 'Confirmar', info: 'Para tener en cuenta' };
-  const servicioDistinto = f?.servicioSugerido && f.servicioSugerido !== entrada.servicio;
+  const servicioDistinto = sugerido && sugerido !== entrada.servicio;
 
   return (
     <div className="mb-3">
@@ -191,7 +193,7 @@ export default function EscanearFactura({ entrada, setEntrada }) {
           {servicioDistinto && (
             <label className="flex items-start gap-2 text-xs mt-3">
               <input type="checkbox" className="mt-0.5" checked={cambiarServicio} onChange={e => setCambiarServicio(e.target.checked)} />
-              <span>Cambiar el servicio del predio a <strong>{f.servicioSugerido}</strong> (ahora dice "{entrada.servicio}")</span>
+              <span>{entrada.servicio === 'Sin red' ? 'La factura muestra que el predio sí tiene red: cambiar' : 'Cambiar'} el servicio del predio a <strong>{sugerido}</strong> (ahora dice "{entrada.servicio}")</span>
             </label>
           )}
 
