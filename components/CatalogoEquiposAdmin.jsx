@@ -15,9 +15,9 @@ const CAMPOS = {
     ['potencia_w', 'Potencia AC (W)'], ['v_bateria', 'V batería'], ['mppts', 'MPPT'], ['strings_por_mppt', 'Strings por MPPT'],
     ['v_dc_max', 'V DC máx.'], ['v_mppt_min', 'MPPT mín. (V)'], ['v_mppt_max', 'MPPT máx. (V)'], ['v_mppt_plena_min', 'Potencia plena desde (V)'],
     ['v_arranque', 'Arranque (V)'], ['i_mppt_max', 'I máx. por MPPT (A)'], ['isc_mppt_max', 'Isc máx. por MPPT (A)'], ['p_fv_max', 'Paneles máx. (W)'],
-    ['i_bateria_max', 'I batería máx. (A)']
+    ['i_bateria_max', 'I batería máx. (A)'], ['paralelo_max', 'Máx. en paralelo (equipos)'], ['trifasico', 'Trifásico con 3 equipos (1 = sí, 0 = no)']
   ],
-  foc: [['potencia_w', 'Potencia AC (W)'], ['v_bateria', 'V batería'], ['serie', 'Paneles por string (regla)'], ['max_paneles', 'Máx. paneles (regla)'], ['p_fv_max', 'Paneles máx. (W)']],
+  foc: [['potencia_w', 'Potencia AC (W)'], ['v_bateria', 'V batería'], ['serie', 'Paneles por string (regla)'], ['max_paneles', 'Máx. paneles (regla)'], ['p_fv_max', 'Paneles máx. (W)'], ['paralelo_max', 'Máx. en paralelo (equipos)'], ['trifasico', 'Trifásico con 3 equipos (1 = sí, 0 = no)']],
   bateria: [['kwh_util', 'kWh útiles'], ['v_nominal', 'V nominal (24/48)'], ['i_carga_max', 'I carga máx. (A)'], ['i_descarga_max', 'I descarga máx. (A)'], ['max_paralelo', 'Máx. en paralelo']]
 };
 const TITULOS = { panel: 'Paneles', inversor: 'Inversores', bateria: 'Baterías' };
@@ -40,7 +40,7 @@ const RANGOS = {
   coef_voc: [-1, 0], coef_pmax: [-1, 0], coef_isc: [0, 0.2], largo_mm: [500, 3000], ancho_mm: [300, 2000], peso_kg: [1, 60], fusible_serie_a: [1, 60],
   potencia_w: [300, 100000], v_bateria: [12, 1000], mppts: [1, 12], strings_por_mppt: [1, 6], v_dc_max: [30, 1500], v_mppt_min: [10, 1500],
   v_mppt_max: [20, 1500], v_mppt_plena_min: [10, 1500], v_arranque: [10, 1500], i_mppt_max: [1, 100], isc_mppt_max: [1, 150], p_fv_max: [300, 200000],
-  i_bateria_max: [5, 1000], serie: [1, 30], max_paneles: [1, 200],
+  i_bateria_max: [5, 1000], serie: [1, 30], max_paneles: [1, 200], paralelo_max: [1, 16], trifasico: [0, 1],
   kwh_util: [0.5, 100], v_nominal: [12, 1000], i_carga_max: [5, 1000], i_descarga_max: [5, 1000], max_paralelo: [1, 64]
 };
 const camposDe = e => CAMPOS[e.tipo === 'inversor' ? (e.specs?.familia === 'foc' ? 'foc' : 'sosen') : e.tipo];
