@@ -798,7 +798,7 @@ function DimensionadorApp({ perfil, salir }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-brand-text flex flex-col font-sans">
+    <div className="min-h-screen bg-[#EEF2F8] text-brand-text flex flex-col font-sans">
       {/* Encabezado con datos del cliente */}
       <Header
         activeTab={activeTab}
@@ -824,40 +824,37 @@ function DimensionadorApp({ perfil, salir }) {
       {/* ======================================================== */}
       {/* BARRA DE PESTAÑAS (TABS VISIBLES Y SIEMPRE DISPONIBLES)  */}
       {/* ======================================================== */}
-      <div className="bg-white border-b border-border sticky top-0 z-20 shadow-2xs">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-7 flex items-center justify-between overflow-x-auto">
-          <nav className="flex space-x-1 sm:space-x-3 py-2.5">
-            {[
-              { id: 'cotizador', icono: '⚡', texto: 'Cotizador 2027' },
-              { id: 'portafolio', icono: '📦', texto: 'Portafolio 2027' },
-              { id: 'proyectos', icono: '📁', texto: 'Proyectos y CRM', contador: proyectos.length },
-              ...(esPreventa
-                ? [
-                    { id: 'ingenieria-medida', icono: '📐', texto: 'Ingeniería a la medida' },
-                    { id: 'ingenieria', icono: '🛠️', texto: 'Ingeniería (método anterior)' },
-                    { id: 'parametros', icono: '⚙️', texto: 'Costos e instalación' }
-                  ]
-                : []),
-              ...(perfil?.rol === 'admin' ? [{ id: 'administracion', icono: '🔐', texto: 'Administración' }] : [])
-            ].map(t => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap ${
-                  activeTab === t.id ? 'bg-brand-blue text-white shadow-xs' : 'text-brand-muted hover:text-brand-text hover:bg-gray-100'
-                }`}
-              >
-                <span>{t.icono}</span> {t.texto}
-                {t.contador ? (
-                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === t.id ? 'bg-white text-brand-blue font-bold' : 'bg-brand-blue text-white'}`}>
-                    {t.contador}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </nav>
-        </div>
+      <div className="bg-white border-b border-border sticky top-0 z-20">
+        <nav className="max-w-[1280px] mx-auto px-4 sm:px-7 flex gap-1 overflow-x-auto" aria-label="Secciones">
+          {[
+            { id: 'cotizador', texto: 'Cotizador' },
+            { id: 'portafolio', texto: 'Portafolio 2027' },
+            { id: 'proyectos', texto: 'Proyectos', contador: proyectos.length },
+            ...(esPreventa
+              ? [
+                  { id: 'ingenieria-medida', texto: 'Ingeniería a la medida' },
+                  { id: 'ingenieria', texto: 'Método anterior' },
+                  { id: 'parametros', texto: 'Costos e instalación' }
+                ]
+              : []),
+            ...(perfil?.rol === 'admin' ? [{ id: 'administracion', texto: 'Administración' }] : [])
+          ].map(t => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              aria-current={activeTab === t.id ? 'page' : undefined}
+              className={`relative px-3 py-3 text-[13px] sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-[3px] -mb-px ${
+                activeTab === t.id ? 'border-brand-blue text-brand-blue' : 'border-transparent text-brand-muted hover:text-[#1E2A40]'
+              }`}
+            >
+              {t.texto}
+              {t.contador ? (
+                <span className={`text-[11px] px-1.5 py-px rounded-full ${activeTab === t.id ? 'bg-brand-blue text-white' : 'bg-[#EEF2F8] text-brand-muted'}`}>{t.contador}</span>
+              ) : null}
+            </button>
+          ))}
+        </nav>
       </div>
 
       {/* Contenido según la pestaña activa */}

@@ -5,22 +5,22 @@
 
 const fecha = iso => (iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '');
 const ESTADOS = {
-  borrador: { texto: 'En revisión de Ingeniería', clase: 'bg-gray-100 text-gray-700', borde: 'border-gray-300' },
-  aprobado: { texto: '✓ Aprobado por Ingeniería', clase: 'bg-green-100 text-green-800', borde: 'border-green-300' },
-  revisar: { texto: 'Ingeniería debe revisar de nuevo', clase: 'bg-amber-100 text-amber-900', borde: 'border-amber-300' }
+  borrador: { texto: 'En revisión de Ingeniería', clase: 'bg-gray-100 text-gray-700', borde: 'border-l-[#9AA6B8]' },
+  aprobado: { texto: '✓ Aprobado por Ingeniería', clase: 'bg-green-100 text-green-800', borde: 'border-l-[#0E7A4D]' },
+  revisar: { texto: 'Ingeniería debe revisar de nuevo', clase: 'bg-amber-100 text-amber-900', borde: 'border-l-[#E0A100]' }
 };
 
 export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn }) {
   if (!ingenieria) {
     if (!viabilidadEn) return null;
     return (
-      <section className="card border-2 border-gray-300" data-testid="revision-ingenieria">
+      <section className="hoja !p-4 border-l-4 border-l-[#9AA6B8]" data-testid="revision-ingenieria">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="section-title m-0">📐 Revisión de Ingeniería</h2>
+          <h2 className="text-[14px] font-bold text-[#1E2A40] m-0">Revisión de Ingeniería</h2>
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Pendiente de validación</span>
         </div>
-        <p className="text-sm text-brand-text mt-2 mb-0">
-          Viabilidad solicitada: {fecha(viabilidadEn)} · Ingeniería revisará el dimensionamiento previo; mientras tanto la propuesta es preliminar y el proyecto no se puede marcar como ganado.
+        <p className="text-[13px] text-brand-text mt-2 mb-0">
+          Viabilidad solicitada el {fecha(viabilidadEn)}. Ingeniería revisará el dimensionamiento previo; mientras tanto la propuesta es preliminar y el proyecto no se puede marcar como ganado.
         </p>
       </section>
     );
@@ -31,19 +31,19 @@ export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn
   const historial = Array.isArray(ing.historial) ? [...ing.historial].reverse() : [];
 
   return (
-    <section className={`card border-2 ${e.borde}`} data-testid="revision-ingenieria">
+    <section className={`hoja !p-4 border-l-4 ${e.borde}`} data-testid="revision-ingenieria">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="section-title m-0">📐 Revisión de Ingeniería</h2>
+        <h2 className="text-[14px] font-bold text-[#1E2A40] m-0">Revisión de Ingeniería</h2>
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.clase}`}>{e.texto}</span>
       </div>
       {ing.aprobacion && (
-        <p className="text-sm text-brand-text mt-2 mb-0">
+        <p className="text-[13px] text-brand-text mt-2 mb-0">
           {ing.estado === 'aprobado' ? 'Aprobó' : 'Lo había aprobado'} <strong>{ing.aprobacion.por}</strong> · {fecha(ing.aprobacion.en)}
         </p>
       )}
-      {ing.estado === 'revisar' && historial[0]?.cambios?.[0] && <p className="text-sm text-amber-800 mt-2 mb-0">{historial[0].cambios[0]}</p>}
+      {ing.estado === 'revisar' && historial[0]?.cambios?.[0] && <p className="text-[13px] text-amber-800 mt-2 mb-0">{historial[0].cambios[0]}</p>}
       {cambioDeKit && (
-        <p className="text-sm text-amber-800 mt-2 mb-0">
+        <p className="text-[13px] text-amber-800 mt-2 mb-0">
           Cambió el kit frente al diseño aprobado (Kit {ing.kitCodigo || 'a la medida'}). Si guarda la cotización así, Ingeniería tendrá que revisarla de nuevo.
         </p>
       )}
@@ -51,19 +51,19 @@ export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn
       {Array.isArray(ing.cambios) && ing.cambios.length > 0 && (
         <>
           <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Qué cambió frente a la cotización</p>
-          <ul className="text-sm text-brand-text m-0 pl-5">{ing.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <ul className="text-[13px] text-brand-text m-0 pl-5">{ing.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </>
       )}
       {Array.isArray(ing.equipos) && ing.equipos.length > 0 && (
         <>
           <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Equipos que se van a instalar</p>
-          <ul className="text-sm text-brand-text m-0 pl-5">{ing.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <ul className="text-[13px] text-brand-text m-0 pl-5">{ing.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </>
       )}
       {ing.notas && (
         <>
           <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Notas de Ingeniería</p>
-          <p className="text-sm text-brand-text m-0 whitespace-pre-line">{ing.notas}</p>
+          <p className="text-[13px] text-brand-text m-0 whitespace-pre-line">{ing.notas}</p>
         </>
       )}
       {historial.length > 0 && (

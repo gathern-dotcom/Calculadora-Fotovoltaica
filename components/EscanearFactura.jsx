@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { LIMITES_FACTURA, aNumero, mesesParaCotizador, resumenFactura } from '../lib/factura';
 
-const INPUT = 'w-full border border-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-blue';
+const INPUT = 'campo';
 const MAX_LADO = 3000; // px: números pequeños legibles (tirillas) sin pasarse del límite de envío
 const MAX_BASE64 = 3_800_000; // total de la petición: Vercel corta en 4,5 MB
 const MAX_PDF = 2.8 * 1024 * 1024; // en base64 crece ~33 %: debe quedar bajo el límite del servidor
@@ -123,17 +123,17 @@ export default function EscanearFactura({ entrada, setEntrada }) {
   const servicioDistinto = sugerido && sugerido !== entrada.servicio;
 
   return (
-    <div className="mb-3">
-      <div className="flex flex-wrap gap-2 items-center">
+    <div className="mb-4">
+      <div className="flex flex-wrap gap-2 items-center rounded-xl border border-dashed border-[#B9C4D4] bg-[#F7F9FC] p-3">
         <button type="button" onClick={() => camaraRef.current?.click()} className="text-sm font-semibold px-3 py-2 rounded-lg bg-brand-blue text-white">
-          📷 Escanear factura
+          Escanear factura
         </button>
         <button type="button" onClick={() => archivoRef.current?.click()} className="text-sm font-semibold px-3 py-2 rounded-lg border border-border text-brand-blue bg-white">
           Subir foto o PDF
         </button>
-        <span className="text-xs text-brand-muted">La IA lee los kWh y el historial; usted revisa antes de usarlos.</span>
-        <span className="basis-full text-xs text-brand-muted">
-          📸 Para que lea a la primera: que la factura llene la pantalla, derecha, con buena luz y sin sombras. Si es tirilla larga, enfoque la parte de consumos y liquidación.
+        <span className="text-[12.5px] text-brand-muted">La IA lee los kWh y el historial; usted revisa antes de usarlos.</span>
+        <span className="basis-full text-[12px] text-brand-muted">
+          Para que lea a la primera: que la factura llene la pantalla, derecha, con buena luz y sin sombras. Si es tirilla larga, enfoque la parte de consumos y liquidación.
         </span>
         <input ref={camaraRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="factura-camara" onChange={e => analizar(e.target.files)} />
         <input ref={archivoRef} type="file" accept="image/*,application/pdf" multiple className="hidden" data-testid="factura-archivo" onChange={e => analizar(e.target.files)} />
@@ -184,7 +184,7 @@ export default function EscanearFactura({ entrada, setEntrada }) {
                     <span className="block text-[11px] leading-tight min-h-[1.75rem] text-brand-muted">{m.etiqueta}{m.fuente === 'actual' ? <><br />mes actual</> : ''}</span>
                     <input
                       aria-invalid={pesos || undefined}
-                      className={`${INPUT} ${pesos ? 'bg-red-100 border-red-400 text-red-800' : m.dudoso ? 'bg-amber-100 border-amber-400' : 'bg-[#FFFDE7]'}`}
+                      className={`${INPUT} ${pesos ? '!bg-red-50 !border-red-400 text-red-800' : m.dudoso ? '!bg-amber-50 !border-amber-400' : ''}`}
                       inputMode="decimal"
                       value={valores[i] ?? ''}
                       onChange={e => setValores(v => v.map((x, j) => (j === i ? e.target.value : x)))}
