@@ -71,6 +71,47 @@ El límite de 150 V que da la ficha se muestra solo como información.
   - Comercial no ve la pestaña ni consulta el catálogo.
   - Celular de 390 px sin desbordes.
 
+## Fase 4.1 — Baterías con las reglas de Sinergy (migración 006)
+
+Son las reglas de la dimensionadora anterior:
+
+- **24 V** (inversor FOC de 3 kW): **siempre 2 baterías de 12,8 V en serie**, de 2,56 kWh (200 Ah, conocida como "2,9 kWh") o de 3,84 kWh (300 Ah, "4 kWh").
+  - Una cantidad impar se marca para corregir.
+  - Una cantidad distinta de 2 se marca para confirmar.
+- **48 V** (5 kW o más): baterías de 51,2 V de 11,78 kWh ("11 kWh") y 16,08 kWh ("16 kWh").
+  - Baterías de 12 V en un sistema de 48 V se marcan para corregir.
+  - **Potencia recomendada por batería:** 5,1 kW la de 11 kWh y 7,5 kW la de 16 kWh. Se compara con la carga continua de la cotización.
+- **"Sugerir baterías":**
+  - En 24 V, siempre 2 de 12 V: la menor que cubra la energía, o la mayor si ninguna alcanza.
+  - En 48 V, la cantidad es la mayor entre la que pide la energía y la que pide la potencia. Gana la opción con menos baterías y menos sobrante.
+- **Inactivas:** las LC de 25,6 V y las de 5 kWh y 14,3 kWh, porque no se usan. El administrador puede activarlas.
+- **Equipos ya editados:** la migración no pisa la potencia recomendada si ya se cambió en Administración.
+
+## Fase 4.2 — Aprobación de Ingeniería y lista de precios (migración 007)
+
+### Flujo
+1. El asesor cotiza y guarda el proyecto.
+2. Preventa abre el proyecto y entra a **Ingeniería a la medida**. Arranca con un dimensionamiento previo a partir del kit cotizado: equipos, strings sugeridos y baterías con las reglas de Sinergy. Preventa modifica lo que necesite.
+3. La sección **5. Cambios frente a la cotización** arma sola la lista de lo que cambió, por ejemplo "Paneles: 21 × 625 W → 22 × 585 W". También muestra los equipos finales y un campo de notas para el asesor y el cliente.
+4. La sección **6. Costo de equipos principales** usa la lista de precios, con y sin IVA. Solo la ven Preventa y Admin, y no se guarda en el proyecto.
+5. **Guardar borrador** o **✓ Aprobar diseño**. Solo se puede aprobar si no hay avisos en rojo.
+6. El asesor, al abrir el proyecto en el cotizador, ve **📐 Revisión de Ingeniería**: el estado, quién aprobó y cuándo, qué cambió, los equipos que se van a instalar, las notas y el historial. No ve precios de compra. En Proyectos y CRM, cada tarjeta muestra el estado de Ingeniería.
+7. Si el asesor cambia el kit después de la aprobación, la app lo avisa antes de guardar. Al guardar, la base de datos pasa el diseño a **"Ingeniería debe revisar"** y lo deja en el historial.
+
+### Seguridad (trigger `proteger_ingenieria`)
+- Solo Preventa y Admin pueden crear o cambiar `parametros.ingenieria`. Lo que envíe otro rol se descarta.
+- Quién aprobó, cuándo y el historial los escribe la base de datos con el usuario de la sesión, así que no se pueden falsear.
+- Cada guardado de Ingeniería sube la `version`. Si se guarda la cotización con una copia vieja del diseño, la base de datos no la acepta y el diseño no se pisa.
+
+### Lista de precios (`lista_precios`)
+- Viene con los 49 ítems de la lista del proveedor (códigos FO…), con precio sin IVA y con IVA.
+- **Administración → Lista de precios de compra:**
+  - Buscar y editar ítem por ítem, o agregar uno nuevo.
+  - **Pegar desde Excel o subir un CSV.** Se copian las filas tal como vienen del proveedor (código, descripción, precio, precio con IVA). Antes de aplicar, muestra una vista previa: nuevos, cambios (antes → después) y errores. No borra nada; lo que no viene en el archivo se deja igual.
+  - **Descargar CSV** con separador ";", para abrirlo en Excel.
+- Cada equipo del catálogo técnico se vincula con su **código de precio**. Las baterías de 48 V quedaron vinculadas por capacidad aproximada: confirmar cuál es cuál.
+- Se agrega el panel **LUXEN 590 W** (kits 02 y 06) con los datos eléctricos del 585 W mientras llega su ficha.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.

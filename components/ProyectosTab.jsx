@@ -283,6 +283,11 @@ export default function ProyectosTab({
                             <span className="text-[10.5px] text-brand-blue font-bold block truncate">
                               {p.kit_recomendado || 'Cotización a la medida'}
                             </span>
+                            {p.parametros?.ingenieria?.estado && (
+                              <span className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded ${p.parametros.ingenieria.estado === 'aprobado' ? 'bg-green-100 text-green-800' : p.parametros.ingenieria.estado === 'revisar' ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-700'}`}>
+                                {p.parametros.ingenieria.estado === 'aprobado' ? `✓ Ingeniería: ${p.parametros.ingenieria.aprobacion?.por || 'aprobado'}` : p.parametros.ingenieria.estado === 'revisar' ? 'Ingeniería: revisar' : 'Ingeniería: en revisión'}
+                              </span>
+                            )}
                             <span className="text-xs font-mono font-bold text-brand-text">
                               ${fmt(p.precio_final)} COP
                             </span>
