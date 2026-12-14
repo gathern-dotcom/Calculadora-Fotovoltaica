@@ -22,12 +22,6 @@ const CAMPOS = {
 };
 const TITULOS = { panel: 'Paneles', inversor: 'Inversores', bateria: 'Baterías' };
 const input = 'border border-border rounded px-2 py-1 text-xs bg-[#FFFDE7] focus:outline-none focus:border-brand-blue';
-const numero = v => {
-  const s = String(v ?? '').trim().replace(/\./g, '').replace(',', '.');
-  if (s === '') return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : NaN;
-};
 // Datos técnicos: la coma es el decimal ("0,045"). Un solo punto también se toma como decimal;
 // varios puntos ("1.500.000") son miles. Los rangos de abajo atajan cualquier lectura equivocada.
 const decimal = v => {
@@ -52,7 +46,9 @@ const RANGOS = {
 const camposDe = e => CAMPOS[e.tipo === 'inversor' ? (e.specs?.familia === 'foc' ? 'foc' : 'sosen') : e.tipo];
 
 export default function CatalogoEquiposAdmin({ catalogo }) {
-  const { equipos, condiciones, recargar } = catalogo;
+  const { equipos, precios = [], condiciones, recargar } = catalogo;
+  const precioDe = codigo => precios.find(p => p.codigo === codigo);
+  const CAT_PRECIO = { panel: 'Paneles', inversor: 'Inversores', bateria: 'Baterías' };
   const [editando, setEditando] = useState(null); // copia del equipo en edición
   const [estado, setEstado] = useState(null);
   const [temps, setTemps] = useState(null);
@@ -61,7 +57,7 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
     setEstado(null);
     setEditando({
       ...e,
-      precio: e.precio_compra === null || e.precio_compra === undefined ? '' : Number(e.precio_compra).toLocaleString('es-CO'),
+      codigo_precio: e.codigo_precio || '',
       valores: Object.fromEntries(camposDe(e).map(([k]) => [k, aTexto(e.specs?.[k])]))
     });
   };
@@ -81,8 +77,6 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
       if (v === null) delete specs[k];
       else specs[k] = v;
     }
-    const precio = numero(e.precio);
-    if (Number.isNaN(precio) || (precio !== null && precio < 0)) return setEstado({ tipo: 'danger', mensaje: 'El precio de compra no es válido.' });
     if (!e.marca.trim() || !e.modelo.trim() || !e.nombre.trim()) return setEstado({ tipo: 'danger', mensaje: 'Marca, modelo y nombre son obligatorios.' });
     const requeridos = { panel: ['pmax', 'voc', 'vmp', 'isc', 'imp'], sosen: ['potencia_w', 'v_dc_max', 'v_mppt_min', 'v_mppt_max', 'mppts'], foc: ['potencia_w', 'serie', 'max_paneles'], bateria: ['kwh_util', 'v_nominal'] };
     const falta = requeridos[e.tipo === 'inversor' ? specs.familia || 'sosen' : e.tipo].filter(k => !(specs[k] > 0));
@@ -94,7 +88,7 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
       if (specs.v_mppt_min >= specs.v_mppt_max) return setEstado({ tipo: 'danger', mensaje: 'El mínimo del MPPT debe ser menor que el máximo.' });
     }
 
-    const fila = { tipo: e.tipo, marca: e.marca.trim(), modelo: e.modelo.trim(), nombre: e.nombre.trim(), specs, fuente: e.fuente, notas: e.notas?.trim() || null, activo: e.activo, precio_compra: precio };
+    const fila = { tipo: e.tipo, marca: e.marca.trim(), modelo: e.modelo.trim(), nombre: e.nombre.trim(), specs, fuente: e.fuente, notas: e.notas?.trim() || null, activo: e.activo, codigo_precio: e.codigo_precio || null };
     const { error } = e.id ? await supabase.from('catalogo_equipos').update(fila).eq('id', e.id) : await supabase.from('catalogo_equipos').insert(fila);
     if (error) return setEstado({ tipo: 'danger', mensaje: error.code === '23505' ? 'Ya existe un equipo con ese modelo.' : error.message });
     setEditando(null);
@@ -121,7 +115,7 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
     <section className="card" data-testid="catalogo-admin">
       <h2 className="section-title">📐 Catálogo técnico de equipos (Ingeniería)</h2>
       <p className="text-xs text-brand-muted mt-0">
-        Datos de las fichas técnicas que usa Ingeniería a la medida. El precio de compra es opcional y solo lo ven Preventa y Admin.
+        Datos de las fichas técnicas que usa Ingeniería a la medida. Cada equipo se vincula con su código de la lista de precios.
         Un equipo no se borra: se desactiva para que no aparezca en diseños nuevos.
       </p>
 
@@ -162,7 +156,7 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-brand-muted border-b border-border"><th className="py-1">Equipo</th><th>Modelo</th><th>Origen de datos</th><th>Precio compra</th><th>Estado</th><th></th></tr>
+                <tr className="text-left text-brand-muted border-b border-border"><th className="py-1">Equipo</th><th>Modelo</th><th>Origen de datos</th><th>Precio (lista)</th><th>Estado</th><th></th></tr>
               </thead>
               <tbody>
                 {equipos.filter(e => e.tipo === tipo).map(e => (
@@ -170,7 +164,7 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
                     <td className="py-1">{e.nombre}</td>
                     <td>{e.modelo}</td>
                     <td>{e.fuente === 'experiencia' ? 'Regla Sinergy' : 'Ficha técnica'}</td>
-                    <td>{e.precio_compra ? `$${Number(e.precio_compra).toLocaleString('es-CO')}` : <span className="text-brand-muted">sin precio</span>}</td>
+                    <td>{e.codigo_precio && precioDe(e.codigo_precio)?.precio != null ? `${e.codigo_precio} · $${Number(precioDe(e.codigo_precio).precio).toLocaleString('es-CO')}` : <span className="text-amber-700">{e.codigo_precio ? `${e.codigo_precio} sin precio` : 'sin vincular'}</span>}</td>
                     <td>{e.activo ? 'Activo' : 'Inactivo'}</td>
                     <td><button type="button" className="text-brand-blue underline" onClick={() => abrir(e)}>Editar</button></td>
                   </tr>
@@ -188,7 +182,14 @@ export default function CatalogoEquiposAdmin({ catalogo }) {
                 {camposDe(editando).map(([k, l]) => (
                   <label key={k}>{l}<input className={`${input} w-full`} inputMode="decimal" value={editando.valores[k]} onChange={ev => setEditando(x => ({ ...x, valores: { ...x.valores, [k]: ev.target.value } }))} /></label>
                 ))}
-                <label>Precio de compra ($)<input className={`${input} w-full`} inputMode="numeric" placeholder="sin precio" value={editando.precio} onChange={ev => setEditando(x => ({ ...x, precio: ev.target.value }))} /></label>
+                <label className="col-span-2">Código en la lista de precios
+                  <select className={`${input} w-full`} aria-label="Código de precio" value={editando.codigo_precio} onChange={ev => setEditando(x => ({ ...x, codigo_precio: ev.target.value }))}>
+                    <option value="">Sin vincular</option>
+                    {precios.filter(p => p.categoria === CAT_PRECIO[editando.tipo] || p.codigo === editando.codigo_precio).map(p => (
+                      <option key={p.codigo} value={p.codigo}>{p.codigo} · {p.descripcion}{p.precio != null ? ` · $${Number(p.precio).toLocaleString('es-CO')}` : ' · sin precio'}</option>
+                    ))}
+                  </select>
+                </label>
                 <label className="col-span-2">Notas<input className={`${input} w-full`} value={editando.notas || ''} onChange={ev => setEditando(x => ({ ...x, notas: ev.target.value }))} /></label>
                 <label className="flex items-center gap-1"><input type="checkbox" checked={editando.activo} onChange={ev => setEditando(x => ({ ...x, activo: ev.target.checked }))} /> Activo</label>
               </div>

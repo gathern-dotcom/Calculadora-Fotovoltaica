@@ -6,6 +6,7 @@ import { SERVICIOS, TIPO_AISLADO, TIPO_HIBRIDO, equipoV5, pasosDescuento, precio
 import { EQUIPOS_TIPICOS, buscarTipico, equipoDesdeTipico } from '../lib/equipos-tipicos';
 import { ahorroMensual } from '../lib/factura';
 import EscanearFactura from './EscanearFactura';
+import RevisionIngenieria from './RevisionIngenieria';
 
 const $ = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : `$${Number(v).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`);
 const num = (v, d = 0) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -16,7 +17,7 @@ const RAPIDOS = ['Bombillo LED', 'Televisor LED (32"–43")', 'Nevera / refriger
 
 const esTipico = e => e.tipicoW != null && Number(e.power) === Number(e.tipicoW);
 
-export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus }) {
+export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus, ingenieria }) {
   const [aiText, setAiText] = useState('');
   const [aiStatus, setAiStatus] = useState(null);
   const [tipicoSel, setTipicoSel] = useState('');
@@ -320,6 +321,8 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
       )}
 
       {/* ===== PROPUESTA ===== */}
+      <RevisionIngenieria ingenieria={ingenieria} kitActual={kitCotizado} />
+
       <section ref={propuestaRef} id="propuesta" className="card border-2 border-brand-blue/30 space-y-4 scroll-mt-20">
         <h2 className="section-title">Propuesta para el cliente</h2>
 

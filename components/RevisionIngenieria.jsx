@@ -1,0 +1,71 @@
+'use client';
+
+// Lo que el asesor ve del trabajo de Ingeniería en su proyecto: estado, quién aprobó,
+// qué cambió frente a la cotización, equipos finales, notas e historial. Sin precios de compra.
+
+const fecha = iso => (iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '');
+const ESTADOS = {
+  borrador: { texto: 'En revisión de Ingeniería', clase: 'bg-gray-100 text-gray-700', borde: 'border-gray-300' },
+  aprobado: { texto: '✓ Aprobado por Ingeniería', clase: 'bg-green-100 text-green-800', borde: 'border-green-300' },
+  revisar: { texto: 'Ingeniería debe revisar de nuevo', clase: 'bg-amber-100 text-amber-900', borde: 'border-amber-300' }
+};
+
+export default function RevisionIngenieria({ ingenieria, kitActual }) {
+  if (!ingenieria) return null;
+  const ing = ingenieria;
+  const e = ESTADOS[ing.estado] || ESTADOS.borrador;
+  const cambioDeKit = ing.estado === 'aprobado' && ing.kitCodigo !== undefined && (kitActual?.codigo || null) !== (ing.kitCodigo || null);
+  const historial = Array.isArray(ing.historial) ? [...ing.historial].reverse() : [];
+
+  return (
+    <section className={`card border-2 ${e.borde}`} data-testid="revision-ingenieria">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="section-title m-0">📐 Revisión de Ingeniería</h2>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.clase}`}>{e.texto}</span>
+      </div>
+      {ing.aprobacion && (
+        <p className="text-sm text-brand-text mt-2 mb-0">
+          {ing.estado === 'aprobado' ? 'Aprobó' : 'Lo había aprobado'} <strong>{ing.aprobacion.por}</strong> · {fecha(ing.aprobacion.en)}
+        </p>
+      )}
+      {ing.estado === 'revisar' && historial[0]?.cambios?.[0] && <p className="text-sm text-amber-800 mt-2 mb-0">{historial[0].cambios[0]}</p>}
+      {cambioDeKit && (
+        <p className="text-sm text-amber-800 mt-2 mb-0">
+          Cambió el kit frente al diseño aprobado (Kit {ing.kitCodigo || 'a la medida'}). Si guarda la cotización así, Ingeniería tendrá que revisarla de nuevo.
+        </p>
+      )}
+
+      {Array.isArray(ing.cambios) && ing.cambios.length > 0 && (
+        <>
+          <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Qué cambió frente a la cotización</p>
+          <ul className="text-sm text-brand-text m-0 pl-5">{ing.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </>
+      )}
+      {Array.isArray(ing.equipos) && ing.equipos.length > 0 && (
+        <>
+          <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Equipos que se van a instalar</p>
+          <ul className="text-sm text-brand-text m-0 pl-5">{ing.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </>
+      )}
+      {ing.notas && (
+        <>
+          <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Notas de Ingeniería</p>
+          <p className="text-sm text-brand-text m-0 whitespace-pre-line">{ing.notas}</p>
+        </>
+      )}
+      {historial.length > 0 && (
+        <details className="text-xs mt-3">
+          <summary className="cursor-pointer text-brand-blue">Historial de revisiones ({historial.length})</summary>
+          <ul className="m-0 mt-1 pl-4">
+            {historial.map((h, i) => (
+              <li key={i}><strong>{(ESTADOS[h.estado] || ESTADOS.borrador).texto.replace('✓ ', '')}</strong> · {h.por} · {fecha(h.en)}{h.cambios?.length ? ` — ${h.cambios.join('; ')}` : ''}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {ing.estado === 'aprobado' && (
+        <p className="text-xs text-brand-muted mt-3 mb-0">El precio sigue siendo el de la cotización. Si los cambios de Ingeniería lo afectan, consulte con Preventa.</p>
+      )}
+    </section>
+  );
+}

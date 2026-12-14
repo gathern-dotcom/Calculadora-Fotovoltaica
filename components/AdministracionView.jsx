@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { PARAMETROS_V5, derivarKit } from '../lib/motor-v5';
 import CatalogoEquiposAdmin from './CatalogoEquiposAdmin';
+import ListaPreciosAdmin from './ListaPreciosAdmin';
 
 // Administración (solo admin): portafolio de kits (precios y composición) y
 // parámetros de cálculo. Las reglas de Supabase solo dejan escribir al rol admin.
@@ -293,6 +294,7 @@ export default function AdministracionView({ portafolio, perfil, catalogo }) {
         )}
       </section>
 
+      {catalogo && <ListaPreciosAdmin catalogo={catalogo} />}
       {catalogo && <CatalogoEquiposAdmin catalogo={catalogo} />}
     </div>
   );

@@ -659,19 +659,23 @@ function DimensionadorApp({ perfil, salir }) {
     try {
       let fila;
       if (proyectoId) {
-        const { data, error } = await supabase.from('proyectos').update(payload).eq('id', proyectoId).select('id, precio_final').single();
+        const { data, error } = await supabase.from('proyectos').update(payload).eq('id', proyectoId).select('id, precio_final, parametros').single();
         if (error) throw error;
         fila = data;
       } else {
         const { data, error } = await supabase
           .from('proyectos')
           .insert({ ...payload, estado: 'cotizado', fecha_proximo_contacto: sumarDiasBogota(3), notas_seguimiento: '' })
-          .select('id, precio_final')
+          .select('id, precio_final, parametros')
           .single();
         if (error) throw error;
         fila = data;
         setProyectoId(fila.id);
       }
+      // si la cotización cambió de kit, la base de datos pudo pasar el diseño a "revisar"
+      const ingGuardada = fila?.parametros?.ingenieria || null;
+      setDisenoGuardado(ingGuardada);
+      if (ingGuardada) setDiseno(d => (d && Number(d.version) === Number(ingGuardada.version) ? { ...d, estado: ingGuardada.estado, historial: ingGuardada.historial } : d || ingGuardada));
       // El precio guardado lo calcula la base de datos: si no coincide con la pantalla, se avisa
       const difiere = kit && precioV5?.precioVenta != null && Number(fila.precio_final) !== Number(precioV5.precioVenta);
       setSaveStatus(
@@ -702,12 +706,17 @@ function DimensionadorApp({ perfil, salir }) {
     if (!proyectoId) throw new Error('Abra o guarde primero la cotización del proyecto.');
     const { data: fila, error: e1 } = await supabase.from('proyectos').select('parametros').eq('id', proyectoId).single();
     if (e1) throw e1;
-    const parametros = { ...(fila?.parametros || {}), ingenieria: nuevo };
-    const { error } = await supabase.from('proyectos').update({ parametros }).eq('id', proyectoId);
+    const version = (Number(fila?.parametros?.ingenieria?.version) || 0) + 1;
+    const parametros = { ...(fila?.parametros || {}), ingenieria: { ...nuevo, version } };
+    const { data: guardada, error } = await supabase.from('proyectos').update({ parametros }).eq('id', proyectoId).select('parametros').single();
     if (error) throw error;
-    setDiseno(nuevo);
-    setDisenoGuardado(nuevo);
-    setProyectos(prev => prev.map(p => (p.id === proyectoId ? { ...p, parametros } : p)));
+    // quién aprobó, cuándo y el historial los pone la base de datos
+    const sellado = guardada?.parametros?.ingenieria;
+    if (!sellado || Number(sellado.version) !== version) throw new Error('La base de datos no aceptó el diseño (¿su usuario es de Preventa?).');
+    setDiseno(sellado);
+    setDisenoGuardado(sellado);
+    setProyectos(prev => prev.map(p => (p.id === proyectoId ? { ...p, parametros: guardada.parametros } : p)));
+    return sellado;
   };
 
   const handleCardV5 = () => {
@@ -855,6 +864,7 @@ function DimensionadorApp({ perfil, salir }) {
             onCard={handleCardV5}
             onReset={handleResetV5}
             saveStatus={saveStatus}
+            ingenieria={proyectoId ? disenoGuardado : null}
           />
         )}
 

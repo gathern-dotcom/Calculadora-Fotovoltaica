@@ -2,7 +2,7 @@
 // Uso: npm run verificar:ingenieria
 import assert from 'assert/strict';
 import fs from 'fs';
-import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit } from '../lib/ingenieria.js';
+import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit, cambiosFrenteAKit, costoEquipos } from '../lib/ingenieria.js';
 
 // Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
 const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
@@ -243,6 +243,47 @@ prueba('kits aprobados (03–10) tienen una conexión de strings válida', () =>
     const s = sugerirStrings(e.panel, e.inversor, k.paneles, C5);
     assert.ok(s && s.exacto && s.resultado.valido, `Kit ${k.codigo}`);
   }
+});
+
+// ---------- Cambios frente a la cotización y costos ----------
+const k08 = kitsExcel.find(k => k.codigo === '08');
+const eq08 = { ...equiposDelKit(k08, conMarca), config: { mppts: [{ strings: [9] }, { strings: [8] }] } };
+eq08.panel = { ...eq08.panel, nombre: 'LUXEN 625 W' };
+eq08.inversor = { ...eq08.inversor, nombre: 'Sosen híbrido 10 kW', marca: 'Sosen' };
+eq08.bateria = { ...eq08.bateria, nombre: 'LFP 51,2 V 11,78 kWh' };
+
+prueba('sin cambios frente al kit → lo dice; equipos finales legibles', () => {
+  const r = cambiosFrenteAKit(k08, eq08);
+  assert.deepEqual(r.cambios, ['Sin cambios de equipos frente al Kit 08.']);
+  assert.equal(r.equipos[0], '17 paneles LUXEN 625 W (10,63 kWp)');
+  assert.equal(r.equipos[3], 'Conexión: MPPT 1: 9 · MPPT 2: 8');
+});
+
+prueba('cambios de paneles, inversor y baterías', () => {
+  const otro = { ...eq08, panel: { nombre: 'LUXEN 585 W', specs: P585.specs }, nPaneles: 18,
+    inversor: { nombre: 'Sosen híbrido 12 kW', marca: 'Sosen', specs: cat['SSE-HL12K-P2SA'].specs },
+    bateria: { nombre: 'LFP 16 kWh', specs: B16.specs }, nBaterias: 2 };
+  const r = cambiosFrenteAKit(k08, otro);
+  assert.equal(r.cambios.length, 3);
+  assert.equal(r.cambios[0], 'Paneles: 17 × 625 W (10,63 kWp) → 18 × 585 W (10,53 kWp)');
+  assert.match(r.cambios[1], /Inversor: Híbrido Sosen 10 kW · 48 V → Sosen híbrido 12 kW/);
+  assert.equal(r.cambios[2], 'Baterías: 2 × 11,7 kWh (23,4 kWh) → 2 × 16,08 kWh (32,15 kWh)');
+  assert.equal(JSON.stringify(r).includes('$'), false, 'sin precios');
+});
+
+prueba('cotización a la medida → Ingeniería define los equipos', () => {
+  assert.match(cambiosFrenteAKit(null, eq08).cambios[0], /a la medida/);
+});
+
+prueba('costo de equipos con la lista de precios; avisa lo que no tiene precio', () => {
+  const precios = [{ codigo: 'FO390', precio: 390900, precio_iva: 390900 }, { codigo: 'FO400', precio: 7485500, precio_iva: 7485500 }, { codigo: 'FO366', precio: 5284000, precio_iva: 6287960 }];
+  const eq = { panel: { nombre: 'P', codigo_precio: 'FO390' }, nPaneles: 17, inversor: { nombre: 'I', codigo_precio: 'FO400' }, bateria: { nombre: 'B', codigo_precio: 'FO366' }, nBaterias: 2 };
+  const c = costoEquipos(eq, precios);
+  assert.equal(c.total, 17 * 390900 + 7485500 + 2 * 5284000);
+  assert.equal(c.totalIva, 17 * 390900 + 7485500 + 2 * 6287960);
+  assert.deepEqual(c.sinPrecio, []);
+  const sin = costoEquipos({ ...eq, inversor: { nombre: 'Sin código' } }, precios);
+  assert.deepEqual(sin.sinPrecio, ['Sin código']);
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);
