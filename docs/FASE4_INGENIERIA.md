@@ -206,3 +206,20 @@ Placa del SSE-HL15K-P2SA-S instalado (lote oct-2025, RETIE/UL1741):
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.
 2. **Lista de materiales y costos:** precios desde el catálogo; sacar `PRICE_LIST` del código público.
 3. **Distribución física:** techo, rieles y anclajes.
+
+## 4.7 Armado de paneles en el techo
+
+En el paso 5 de Ingeniería a la medida, los paneles se arman como van a quedar: uno o varios arreglos (caras del techo), cada uno con su orientación (vertical u horizontal), filas, columnas y separación entre filas. Se toca una celda para poner o quitar un panel; un hueco parte la fila en dos tramos.
+
+Reglas de los instaladores (lib/armado.js):
+
+| Pieza | Regla |
+|---|---|
+| Riel 2400 mm (FO354) | 2 líneas por tramo; rieles por línea = largo del tramo / 2400, redondeado hacia arriba. En vertical un riel alcanza para 2 paneles; en horizontal, para 1. |
+| Empalme (FO355) | Donde se unen dos rieles de la misma línea. |
+| Hanger (FO359 madera / FO360 metal) | 2 por riel. |
+| Mid clamp (FO357) | 2 entre cada par de paneles (uno por riel). |
+| Clip de tierra (FO361) | Uno en cada mid clamp. |
+| End clamp (FO356) | 4 por tramo. |
+
+Si el armado no tiene los mismos paneles que el diseño, no se deja aprobar: se usa la cantidad del armado o se arma de nuevo. Sin armado propio, se arma automático con filas parejas ("Paneles por fila"). El armado aprobado lo ve el asesor (solo lectura) en la revisión de Ingeniería.

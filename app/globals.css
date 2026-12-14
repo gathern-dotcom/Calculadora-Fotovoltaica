@@ -352,3 +352,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
     filter: drop-shadow(0 0 6px var(--amber));
   }
 }
+
+/* Celdas del armado de paneles: foco visible con teclado */
+.celda-armado:focus-visible rect { stroke: #0040CC; stroke-width: 70px; }
+.celda-armado:hover rect { filter: brightness(1.08); }

@@ -1,5 +1,7 @@
 'use client';
 
+import ArmadoPaneles from './ArmadoPaneles';
+
 // Lo que el asesor ve del trabajo de Ingeniería en su proyecto: estado, quién aprobó,
 // qué cambió frente a la cotización, equipos finales, notas e historial. Sin precios de compra.
 
@@ -59,6 +61,14 @@ export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn
           <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Equipos que se van a instalar</p>
           <ul className="text-[13px] text-brand-text m-0 pl-5">{ing.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </>
+      )}
+      {ing.materiales?.parametros?.armado?.grupos?.length > 0 && (
+        <details className="mt-3" data-testid="armado-asesor">
+          <summary className="cursor-pointer text-[12.5px] font-semibold text-brand-blue">Ver cómo quedan los paneles en el techo</summary>
+          <div className="mt-2">
+            <ArmadoPaneles armado={ing.materiales.parametros.armado} techo={ing.materiales.parametros.techo} />
+          </div>
+        </details>
       )}
       {ing.notas && (
         <>

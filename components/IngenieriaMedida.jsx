@@ -5,6 +5,8 @@ import { cambiosFrenteAKit, capacidadArreglo, costoEquipos, dimensionarPrelimina
 import { equiposDelKit } from '../lib/catalogo';
 import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
 import Paso from './Paso';
+import ArmadoPaneles from './ArmadoPaneles';
+import { armadoAutomatico, contarPaneles, medidasPanel, resumenArmado } from '../lib/armado';
 
 const INPUT = 'campo';
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: d }));
@@ -112,11 +114,15 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const cambiosInfo = eqDiseno && panel && inversor ? cambiosFrenteAKit(kit, eqDiseno) : { cambios: [], equipos: [] };
   const costos = eqDiseno ? costoEquipos(eqDiseno, precios) : null;
   const pm = { ...PARAMETROS_MATERIALES, ...(d?.materiales || {}) };
-  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: configs[0], configs, parametros: { ...pm, panelesPorFila: num(pm.panelesPorFila), espaciadoAnclajeMm: num(pm.espaciadoAnclajeMm), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
+  // Armado físico: el que armó Ingeniería, o uno automático que sigue la cantidad de paneles
+  const armadoPropio = pm.armado?.grupos?.length && !pm.armado.automatico ? pm.armado : null;
+  const armadoActual = armadoPropio || armadoAutomatico(num(d?.nPaneles), num(pm.panelesPorFila) || 8);
+  const armadoDistinto = d ? contarPaneles(armadoActual) !== num(d.nPaneles) : false;
+  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: configs[0], configs, parametros: { ...pm, armado: armadoActual, panelesPorFila: num(pm.panelesPorFila), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
   const costoMats = mats ? costearLineas(mats.lineas, precios) : null;
   // Lo que ve el asesor: equipos + estructura (sin precios)
   const resumenEstructura = mats
-    ? `Estructura: ${mats.filas.length} fila(s) (${mats.filas.join(' + ')} paneles), anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
+    ? `Estructura: ${resumenArmado(mats.estructura)}; anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
     : null;
   const pendientes = proyectos
     .filter(p => p.motor === 'v5' && p.viabilidad_solicitada_en && p.parametros?.ingenieria?.estado !== 'aprobado')
@@ -193,7 +199,9 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
         kitCodigo: kit?.codigo || null,
         cambios: [...cambiosInfo.cambios, ...(pm.estructuraAdicional?.trim() ? [`Requiere construir estructura: ${pm.estructuraAdicional.trim()} (se cotiza aparte).`] : [])],
         equipos: [...cambiosInfo.equipos, ...(resumenEstructura ? [resumenEstructura] : [])],
-        materiales: mats ? { parametros: pm, lineas: mats.lineas, filas: mats.filas } : null,
+        materiales: mats
+          ? { parametros: { ...pm, armado: { ...armadoActual, automatico: !armadoPropio, panel: { largo_mm: medidasPanel(panel).largo, ancho_mm: medidasPanel(panel).ancho } } }, lineas: mats.lineas, filas: mats.filas }
+          : null,
         notas: (d.notas || '').trim(),
         resumen: analisis
           ? {
@@ -222,12 +230,13 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
     ? [{ nivel: 'confirmar', texto: `La cotización usa paneles de ${d.panelAproximado.cotizado} W y no hay ficha de ese panel: se calcula con el de ${d.panelAproximado.usado} W. Agregue la ficha en Administración o confirme que los voltajes son iguales.` }]
     : [];
   const avisoAprox = panel?.fuente === 'experiencia' ? [{ nivel: 'confirmar', texto: `${panel.nombre}: ${panel.notas || 'datos eléctricos aproximados.'}` }] : [];
-  const avisos = [...avisoPanel, ...avisoAprox, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
+  const avisoArmado = armadoDistinto ? [{ nivel: 'corregir', texto: `El armado en el techo tiene ${contarPaneles(armadoActual)} paneles y el diseño ${d.nPaneles}. Cuádrelos en el paso 5.` }] : [];
+  const avisos = [...avisoPanel, ...avisoAprox, ...avisoArmado, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
   const grupos = ['corregir', 'confirmar', 'info'].map(n => ({ n, items: avisos.filter(a => a.nivel === n) })).filter(g => g.items.length);
   const filasMppt = esFoc ? 1 : inv.mppts || 1;
   const strMax = esFoc ? 0 : inv.strings_por_mppt || 1;
   const totalDistinto = analisis && analisis.totalPaneles !== num(d.nPaneles);
-  const puedeAprobar = !!proyectoId && analisis?.valido && (!banco || banco.valido) && !totalDistinto;
+  const puedeAprobar = !!proyectoId && analisis?.valido && (!banco || banco.valido) && !totalDistinto && !armadoDistinto;
   const est = ESTADOS_ING[d.estado];
 
   const L = 'etiqueta';
@@ -471,27 +480,33 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           </Paso>
 
           {mats && (
-            <Paso n="5" titulo="Estructura, cable y caja combinadora" ayuda="Cálculo previo con las reglas de Sinergy; ajústelo con la visita de campo." data-testid="materiales-ingenieria">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
+            <Paso n="5" titulo="Armado en el techo y materiales" ayuda="Arme los paneles como van a quedar: el armado define rieles, empalmes, hangers y clamps. Ajústelo con la visita de campo." data-testid="materiales-ingenieria">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end mb-5">
                 <label className={`${L} col-span-2 sm:col-span-1`}>Techo
                   <select className={INPUT} aria-label="Tipo de techo" value={pm.techo} onChange={e => cambiarMat('techo', e.target.value)}>
                     <option value="madera">Vigas de madera (hanger wood)</option>
                     <option value="metal">Estructura metálica (hanger bolt)</option>
                   </select>
                 </label>
-                <label className={L}>Paneles por fila (máx.)
+                <label className={L}>Paneles por fila (automático)
                   <input className={INPUT} inputMode="numeric" aria-label="Paneles por fila" value={pm.panelesPorFila} onChange={e => cambiarMat('panelesPorFila', e.target.value)} />
-                </label>
-                <label className={L}>Distancia entre hangers (mm)
-                  <input className={INPUT} inputMode="numeric" value={pm.espaciadoAnclajeMm} onChange={e => cambiarMat('espaciadoAnclajeMm', e.target.value)} />
                 </label>
                 <label className={L}>Cable por panel (m)
                   <input className={INPUT} inputMode="decimal" value={pm.cablePorPanelM} onChange={e => cambiarMat('cablePorPanelM', e.target.value)} />
                 </label>
-                <label className={`${L} col-span-2 sm:col-span-4`}>¿Requiere construir estructura? (déjelo vacío si no)
-                  <input className={INPUT} aria-label="Estructura adicional" value={pm.estructuraAdicional || ''} placeholder="Ej. pérgola metálica de 6 × 4 m en el patio" onChange={e => cambiarMat('estructuraAdicional', e.target.value)} />
+                <label className={`${L} col-span-2 sm:col-span-1`}>¿Construir estructura?
+                  <input className={INPUT} aria-label="Estructura adicional" value={pm.estructuraAdicional || ''} placeholder="Ej. pérgola de 6 × 4 m" onChange={e => cambiarMat('estructuraAdicional', e.target.value)} />
                 </label>
               </div>
+              <ArmadoPaneles
+                armado={armadoActual}
+                panel={panel}
+                techo={pm.techo}
+                nPaneles={num(d.nPaneles)}
+                onChange={a => cambiarMat('armado', { ...a, automatico: false })}
+                onUsarPaneles={n => sugerir(n)}
+                onRearmar={armadoPropio ? () => cambiarMat('armado', null) : undefined}
+              />
               <div className="overflow-x-auto mt-4">
                 <table className="tabla">
                   <thead><tr><th>Material</th><th>Código</th><th>Cant.</th><th className="text-right">Unitario</th><th className="text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr></thead>
@@ -563,7 +578,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
               <li><span>Inversor</span><span>{nInv > 1 ? `${nInv} × ` : ''}{inversor ? inversor.nombre : '—'}{es3f ? ' (3F)' : ''}</span></li>
               <li><span>Strings</span><span className={analisis?.valido ? '' : '!text-[#FFB4A1]'}>{analisis ? (analisis.valido ? 'Válidos' : 'Con errores') : '—'}</span></li>
               <li><span>Baterías</span><span>{bateria && banco ? `${d.nBaterias} × ${fmt(bateria.specs.kwh_util, 2)} kWh = ${fmt(banco.kwh, 1)} kWh` : 'Sin baterías'}</span></li>
-              {mats && <li><span>Estructura</span><span>{mats.filas.length} fila(s) de {mats.filas.join(' + ')}</span></li>}
+              {mats && <li><span>Estructura</span><span>{mats.estructura.totales.rieles} rieles, {mats.estructura.totales.hangers} hangers</span></li>}
             </ul>
             {totalCostoIva !== null && (
               <div className="mt-4 pt-3 border-t border-white/20">
@@ -583,7 +598,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
               className="w-full text-sm font-semibold px-4 py-2.5 rounded-lg border border-brand-blue text-brand-blue bg-white hover:bg-blue-50 disabled:opacity-40">
               Guardar borrador
             </button>
-            {!puedeAprobar && proyectoId && <p className="text-[12px] text-brand-muted m-0">Para aprobar, corrija los avisos en rojo{totalDistinto ? ' y cuadre la cantidad de paneles' : ''}.</p>}
+            {!puedeAprobar && proyectoId && <p className="text-[12px] text-brand-muted m-0">Para aprobar, corrija los avisos en rojo{totalDistinto || armadoDistinto ? ' y cuadre la cantidad de paneles' : ''}.</p>}
             {!proyectoId && <p className="text-[12px] text-brand-muted m-0">Abra un proyecto para poder guardar.</p>}
             {estado && (
               <p role="status" className={`text-[12.5px] m-0 ${estado.tipo === 'danger' ? 'text-brand-danger' : estado.tipo === 'success' ? 'text-[#0E7A4D] font-semibold' : 'text-amber-700'}`}>{estado.mensaje}</p>
