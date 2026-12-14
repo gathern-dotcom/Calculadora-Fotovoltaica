@@ -3,19 +3,21 @@
 @tailwind utilities;
 
 :root {
-  --bg: #FFFFFF;
-  --panel: #F5F6F7;
-  --panel-2: #FFFFFF;
-  --border: #DCDDE0;
-  --amber: #0040CC; /* Azul Corporativo Principal */
+  --bg: #EEF2F8;          /* Fondo: aluminio frío */
+  --panel: #F4F6FA;
+  --panel-2: #FFFFFF;     /* Hoja */
+  --border: #D9E0EA;
+  --ink: #1E2A40;         /* Tinta azul noche */
+  --amber: #0040CC;       /* Azul Sinergy (acciones) */
   --amber-dim: #002F99;
-  --green: #FF8000; /* Naranja Corporativo Secundario */
-  --text: #4D4D4D; /* Gris Corporativo Texto */
-  --muted: #8C8C8C; /* Gris Neutro Secundario */
-  --danger: #CC5200;
-  --success: #149E60;
-  --radius: 10px;
-  --highlight: #FFE600; /* Amarillo Acento */
+  --placa: #0A2F86;       /* Azul de la placa de características */
+  --green: #FF8000;       /* Naranja Sinergy (solo WhatsApp) */
+  --text: #3A4558;
+  --muted: #6B7689;
+  --danger: #B93815;
+  --success: #0E7A4D;
+  --radius: 14px;
+  --highlight: #FFE600;   /* Amarillo Sinergy: "se escribe aquí" */
 }
 
 /* APLICAR CENTURY GOTHIC A TODOS LOS ELEMENTOS SIN EXCEPCIÓN */
@@ -28,40 +30,103 @@ html, body {
   padding: 0;
   background-color: var(--bg);
   color: var(--text);
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Títulos de sección con el recuadro azul Sinergy */
+table, .cifra { font-variant-numeric: tabular-nums; }
+
+/* Títulos de sección: frase normal, sin mayúsculas ni adornos */
 h2.section-title {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin: 0 0 16px 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  margin: 0 0 14px 0;
+  font-weight: 700;
 }
 
-h2.section-title::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  background: var(--amber);
-  border-radius: 2px;
-  display: inline-block;
-}
-
-/* Tarjetas */
-section.card {
-  background: var(--panel);
+/* Hojas (antes tarjetas grises) */
+section.card, .hoja {
+  background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px;
 }
+@media (min-width: 640px) {
+  section.card, .hoja { padding: 24px 28px; }
+}
+
+/* Celda para escribir: blanca con la línea amarilla de Sinergy */
+.campo {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: inset 0 -2px 0 var(--highlight);
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.campo:disabled { background: var(--panel); box-shadow: none; color: var(--muted); }
+.campo::placeholder { color: #A3ACBA; }
+
+/* Etiqueta de campo con su celda adentro */
+.etiqueta { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.etiqueta > .campo, .etiqueta > div { margin-top: 6px; }
+.ayuda { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 400; color: var(--muted); line-height: 1.4; }
+
+/* Pasos en orden: número sobre una línea vertical */
+.paso { position: relative; }
+@media (min-width: 640px) {
+  .paso { padding-left: 52px; }
+  .paso::before {
+    content: '';
+    position: absolute;
+    left: 15px; top: 56px; bottom: -40px;
+    width: 2px;
+    background: var(--border);
+  }
+  .paso:last-of-type::before { display: none; }
+}
+.paso-num {
+  width: 32px; height: 32px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.paso-num-riel { display: none; }
+@media (min-width: 640px) {
+  .paso-num-riel { display: inline-flex; position: absolute; left: 0; top: 20px; }
+  .paso-num-movil { display: none; }
+}
+
+/* La placa: resultado como placa de características */
+.placa {
+  background: var(--placa);
+  color: #fff;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+.placa-filas { margin: 0; padding: 0; list-style: none; }
+.placa-filas li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255,255,255,0.16);
+  font-size: 13px;
+}
+.placa-filas li span:first-child { color: rgba(255,255,255,0.72); }
+.placa-filas li span:last-child { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.placa-cifra { font-size: 30px; font-weight: 700; line-height: 1.1; color: var(--highlight); font-variant-numeric: tabular-nums; }
+
+/* Tablas técnicas */
+.tabla { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+.tabla th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); }
+.tabla td { padding: 7px 8px 7px 0; border-bottom: 1px solid #EDF1F6; color: var(--ink); }
+.tabla tr.total td { border-bottom: 0; font-weight: 700; padding-top: 10px; }
 
 /* Filas de formulario */
 .field-row {
@@ -99,6 +164,13 @@ input:focus, select:focus, textarea:focus {
   outline: 2px solid var(--amber) !important;
   outline-offset: 1px;
   border-color: var(--amber) !important;
+}
+button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
 /* Tarjetas KPI */
@@ -139,9 +211,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .kpi .kpi-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12px;
   color: var(--muted);
   margin-bottom: 6px;
   font-weight: 600;
@@ -181,12 +251,13 @@ input:focus, select:focus, textarea:focus {
   background: linear-gradient(180deg, rgba(204, 82, 0, 0.08), transparent 60%);
 }
 
+.kit-specs { margin: 0; padding: 0; list-style: none; }
 .kit-specs li {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: 170px 1fr;
   gap: 8px;
-  padding: 5px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 0;
+  border-bottom: 1px solid #EDF1F6;
   font-size: 12.5px;
 }
 
@@ -281,3 +352,7 @@ input:focus, select:focus, textarea:focus {
     filter: drop-shadow(0 0 6px var(--amber));
   }
 }
+
+/* Celdas del armado de paneles: foco visible con teclado */
+.celda-armado:focus-visible rect { stroke: #0040CC; stroke-width: 70px; }
+.celda-armado:hover rect { filter: brightness(1.08); }

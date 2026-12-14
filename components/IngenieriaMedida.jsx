@@ -4,21 +4,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { cambiosFrenteAKit, capacidadArreglo, costoEquipos, dimensionarPreliminar, inversorEquivalente, rangoSerie, sugerirArreglo, sugerirBaterias, sugerirStrings, validarArreglo, validarBaterias } from '../lib/ingenieria';
 import { equiposDelKit } from '../lib/catalogo';
 import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
+import Paso from './Paso';
+import ArmadoPaneles from './ArmadoPaneles';
+import { armadoAutomatico, contarPaneles, medidasPanel, resumenArmado } from '../lib/armado';
 
-const INPUT = 'w-full border border-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-brand-blue bg-[#FFFDE7]';
+const INPUT = 'campo';
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: d }));
 const num = v => {
   const n = Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
-const ESTILO = { corregir: 'border-red-300 bg-red-50 text-red-800', confirmar: 'border-amber-300 bg-amber-50 text-amber-900', info: 'border-gray-200 bg-gray-50 text-gray-700' };
-const CARD = 'bg-white border border-border rounded-xl p-4 sm:p-5';
+const ESTILO = { corregir: 'border-brand-danger text-[#7A2410]', confirmar: 'border-[#E0A100] text-[#5C4300]', info: 'border-border text-brand-text' };
+const CARD = 'hoja';
 const pesos = v => (v === null || v === undefined ? '—' : `$${Math.round(v).toLocaleString('es-CO')}`);
 const fecha = iso => (iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const ESTADOS_ING = {
-  borrador: { texto: 'Borrador de Ingeniería', clase: 'bg-gray-100 text-gray-700' },
-  aprobado: { texto: 'Aprobado por Ingeniería', clase: 'bg-green-100 text-green-800' },
-  revisar: { texto: 'Ingeniería debe revisar', clase: 'bg-amber-100 text-amber-900' }
+  borrador: { texto: 'Borrador de Ingeniería', clase: 'bg-white/15 text-white' },
+  aprobado: { texto: 'Aprobado por Ingeniería', clase: 'bg-[#D6F5E5] text-[#0B5E3B]' },
+  revisar: { texto: 'Ingeniería debe revisar', clase: 'bg-[#FFE600] text-[#3D3500]' }
 };
 const TITULO = { corregir: 'Corregir', confirmar: 'Confirmar', info: 'Para tener en cuenta' };
 
@@ -111,18 +114,22 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const cambiosInfo = eqDiseno && panel && inversor ? cambiosFrenteAKit(kit, eqDiseno) : { cambios: [], equipos: [] };
   const costos = eqDiseno ? costoEquipos(eqDiseno, precios) : null;
   const pm = { ...PARAMETROS_MATERIALES, ...(d?.materiales || {}) };
-  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: configs[0], configs, parametros: { ...pm, panelesPorFila: num(pm.panelesPorFila), espaciadoAnclajeMm: num(pm.espaciadoAnclajeMm), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
+  // Armado físico: el que armó Ingeniería, o uno automático que sigue la cantidad de paneles
+  const armadoPropio = pm.armado?.grupos?.length && !pm.armado.automatico ? pm.armado : null;
+  const armadoActual = armadoPropio || armadoAutomatico(num(d?.nPaneles), num(pm.panelesPorFila) || 8);
+  const armadoDistinto = d ? contarPaneles(armadoActual) !== num(d.nPaneles) : false;
+  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: configs[0], configs, parametros: { ...pm, armado: armadoActual, panelesPorFila: num(pm.panelesPorFila), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
   const costoMats = mats ? costearLineas(mats.lineas, precios) : null;
   // Lo que ve el asesor: equipos + estructura (sin precios)
   const resumenEstructura = mats
-    ? `Estructura: ${mats.filas.length} fila(s) (${mats.filas.join(' + ')} paneles), anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
+    ? `Estructura: ${resumenArmado(mats.estructura)}; anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
     : null;
   const pendientes = proyectos
     .filter(p => p.motor === 'v5' && p.viabilidad_solicitada_en && p.parametros?.ingenieria?.estado !== 'aprobado')
     .sort((a, b) => String(a.viabilidad_solicitada_en).localeCompare(String(b.viabilidad_solicitada_en)));
 
-  if (cargando && !equipos.length) return <div className={`${CARD} text-sm text-brand-muted`}>Cargando catálogo de equipos…</div>;
-  if (error) return <div className={`${CARD} text-sm text-brand-danger`}>{error}</div>;
+  if (cargando && !equipos.length) return <div className={`${CARD} m-6 text-sm text-brand-muted`}>Cargando catálogo de equipos…</div>;
+  if (error) return <div className={`${CARD} m-6 text-sm text-brand-danger`}>{error}</div>;
   if (!d) return null;
 
   const cambiar = (campo, valor) => setDiseno(x => ({ ...x, [campo]: valor }));
@@ -192,7 +199,9 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
         kitCodigo: kit?.codigo || null,
         cambios: [...cambiosInfo.cambios, ...(pm.estructuraAdicional?.trim() ? [`Requiere construir estructura: ${pm.estructuraAdicional.trim()} (se cotiza aparte).`] : [])],
         equipos: [...cambiosInfo.equipos, ...(resumenEstructura ? [resumenEstructura] : [])],
-        materiales: mats ? { parametros: pm, lineas: mats.lineas, filas: mats.filas } : null,
+        materiales: mats
+          ? { parametros: { ...pm, armado: { ...armadoActual, automatico: !armadoPropio, panel: { largo_mm: medidasPanel(panel).largo, ancho_mm: medidasPanel(panel).ancho } } }, lineas: mats.lineas, filas: mats.filas }
+          : null,
         notas: (d.notas || '').trim(),
         resumen: analisis
           ? {
@@ -221,32 +230,41 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
     ? [{ nivel: 'confirmar', texto: `La cotización usa paneles de ${d.panelAproximado.cotizado} W y no hay ficha de ese panel: se calcula con el de ${d.panelAproximado.usado} W. Agregue la ficha en Administración o confirme que los voltajes son iguales.` }]
     : [];
   const avisoAprox = panel?.fuente === 'experiencia' ? [{ nivel: 'confirmar', texto: `${panel.nombre}: ${panel.notas || 'datos eléctricos aproximados.'}` }] : [];
-  const avisos = [...avisoPanel, ...avisoAprox, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
+  const avisoArmado = armadoDistinto ? [{ nivel: 'corregir', texto: `El armado en el techo tiene ${contarPaneles(armadoActual)} paneles y el diseño ${d.nPaneles}. Cuádrelos en el paso 5.` }] : [];
+  const avisos = [...avisoPanel, ...avisoAprox, ...avisoArmado, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
   const grupos = ['corregir', 'confirmar', 'info'].map(n => ({ n, items: avisos.filter(a => a.nivel === n) })).filter(g => g.items.length);
   const filasMppt = esFoc ? 1 : inv.mppts || 1;
   const strMax = esFoc ? 0 : inv.strings_por_mppt || 1;
   const totalDistinto = analisis && analisis.totalPaneles !== num(d.nPaneles);
-  const puedeAprobar = !!proyectoId && analisis?.valido && (!banco || banco.valido) && !totalDistinto;
+  const puedeAprobar = !!proyectoId && analisis?.valido && (!banco || banco.valido) && !totalDistinto && !armadoDistinto;
   const est = ESTADOS_ING[d.estado];
 
+  const L = 'etiqueta';
+  const BOTON2 = 'text-[13px] font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue hover:border-brand-blue whitespace-nowrap';
+  const BOTON1 = 'text-[13px] font-semibold px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue-dark whitespace-nowrap';
+  const totalCostoIva = costos && costoMats ? costos.totalIva + costoMats.totalIva : costos?.totalIva ?? null;
+
   return (
-    <div className="space-y-4">
-      <details className={CARD} open={pendientes.length > 0 && !proyectoId} data-testid="bandeja-ingenieria">
-        <summary className="cursor-pointer text-sm font-bold text-brand-text">
-          📥 Bandeja de Ingeniería: {pendientes.length ? `${pendientes.length} proyecto(s) por validar` : 'sin proyectos pendientes'}
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-7 py-6 sm:py-8">
+      <details className="hoja !py-3 !px-4 sm:!px-5" open={pendientes.length > 0 && !proyectoId} data-testid="bandeja-ingenieria">
+        <summary className="cursor-pointer text-[14px] font-semibold text-[#1E2A40] flex items-center gap-2">
+          Bandeja de Ingeniería
+          <span className={`text-[12px] px-2 py-px rounded-full ${pendientes.length ? 'bg-brand-blue text-white' : 'bg-[#EEF2F8] text-brand-muted'}`}>
+            {pendientes.length ? `${pendientes.length} por validar` : 'sin pendientes'}
+          </span>
         </summary>
         {pendientes.length > 0 && (
-          <div className="overflow-x-auto mt-2">
-            <table className="w-full text-xs">
-              <thead><tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Cliente</th><th className="pr-2">Kit</th><th className="pr-2">Viabilidad pedida</th><th className="pr-2">Estado</th><th></th></tr></thead>
+          <div className="overflow-x-auto mt-3">
+            <table className="tabla">
+              <thead><tr><th>Cliente</th><th>Kit</th><th>Viabilidad pedida</th><th>Estado</th><th></th></tr></thead>
               <tbody>
                 {pendientes.map(p => (
-                  <tr key={p.id} className={`border-b border-border ${p.id === proyectoId ? 'bg-blue-50' : ''}`}>
-                    <td className="py-1 pr-2 font-semibold">{p.cliente || 'Sin nombre'}</td>
-                    <td className="pr-2">{p.kit_codigo ? `Kit ${p.kit_codigo}` : 'A la medida'}</td>
-                    <td className="pr-2">{fecha(p.viabilidad_solicitada_en)}</td>
-                    <td className="pr-2">{ESTADOS_ING[p.parametros?.ingenieria?.estado]?.texto || 'Sin revisar'}</td>
-                    <td>{p.id === proyectoId ? <span className="text-brand-muted">abierto</span> : <button type="button" className="text-brand-blue underline" onClick={() => onAbrirProyecto?.(p)}>Abrir</button>}</td>
+                  <tr key={p.id} className={p.id === proyectoId ? 'bg-blue-50' : ''}>
+                    <td className="font-semibold">{p.cliente || 'Sin nombre'}</td>
+                    <td>{p.kit_codigo ? `Kit ${p.kit_codigo}` : 'A la medida'}</td>
+                    <td>{fecha(p.viabilidad_solicitada_en)}</td>
+                    <td>{ESTADOS_ING[p.parametros?.ingenieria?.estado]?.texto || 'Sin revisar'}</td>
+                    <td className="text-right">{p.id === proyectoId ? <span className="text-brand-muted">abierto</span> : <button type="button" className="font-semibold text-brand-blue" onClick={() => onAbrirProyecto?.(p)}>Abrir</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -255,355 +273,365 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
         )}
       </details>
 
-      <div className={CARD}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-brand-text m-0">
-              📐 Ingeniería a la medida
-              {est && <span className={`ml-2 align-middle text-[11px] font-semibold px-2 py-0.5 rounded-full ${est.clase}`} data-testid="estado-ingenieria">{est.texto}</span>}
-            </h2>
-            {d.aprobacion && (
-              <p className="text-xs text-green-800 mt-1 mb-0">Aprobado por <strong>{d.aprobacion.por}</strong> · {fecha(d.aprobacion.en)}</p>
-            )}
-            <p className="text-xs text-brand-muted mt-1 mb-0">
-              {proyectoId ? <>Proyecto: <strong>{cliente || 'sin nombre'}</strong></> : 'Sin proyecto abierto: el diseño no se puede guardar hasta abrir o guardar la cotización.'}
-              {kit ? ` · Cotizado: Kit ${kit.codigo} (${kit.paneles} × ${kit.panel_w} W, ${kit.inversor})` : resultado?.aLaMedida ? ' · Cotización: proyecto a la medida' : ''}
+      <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:items-start">
+        <div className="space-y-5 min-w-0">
+          <div className="sm:pl-[52px]">
+            <h1 className="text-xl font-bold text-[#1E2A40] m-0">Ingeniería a la medida</h1>
+            <p className="text-[13px] text-brand-muted mt-1 mb-0">
+              {proyectoId ? <>Proyecto de <strong className="text-[#1E2A40]">{cliente || 'cliente sin nombre'}</strong>.</> : 'Sin proyecto abierto: abra uno de la bandeja o guarde la cotización para poder guardar el diseño.'}
+              {kit ? ` Cotizado con el Kit ${kit.codigo}: ${kit.paneles} × ${kit.panel_w} W, ${kit.inversor}.` : resultado?.aLaMedida ? ' La cotización salió a la medida.' : ''}
             </p>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" disabled={!kit} title={kit ? '' : 'La cotización no tiene kit'} onClick={() => { setDiseno(x => ({ ...disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico), sitio: x?.sitio || '', notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version })); setEstado(null); }}>
-              ↺ Partir del kit cotizado
-            </button>
-            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg bg-brand-blue text-white" onClick={() => {
-              const nuevo = disenoDesdeConsumo(equipos, condiciones, resultado, trifasico);
-              if (!nuevo) return setEstado({ tipo: 'danger', mensaje: 'No hay paneles o inversores activos en el catálogo.' });
-              setDiseno(x => ({ ...nuevo, sitio: x?.sitio || '', tMin: x?.tMin ?? nuevo.tMin, tCeldaMax: x?.tCeldaMax ?? nuevo.tCeldaMax, notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version }));
-              setEstado(null);
-            }}>
-              ⚙ Dimensionar desde el consumo
-            </button>
-            {!proyectoId && onIrACotizador && (
-              <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-muted" onClick={onIrACotizador}>Ir al cotizador</button>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <button type="button" className={`${BOTON2} disabled:opacity-40`} disabled={!kit} title={kit ? '' : 'La cotización no tiene kit'} onClick={() => { setDiseno(x => ({ ...disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico), sitio: x?.sitio || '', notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version })); setEstado(null); }}>
+                ↺ Partir del kit cotizado
+              </button>
+              <button type="button" className={BOTON2} onClick={() => {
+                const nuevo = disenoDesdeConsumo(equipos, condiciones, resultado, trifasico);
+                if (!nuevo) return setEstado({ tipo: 'danger', mensaje: 'No hay paneles o inversores activos en el catálogo.' });
+                setDiseno(x => ({ ...nuevo, sitio: x?.sitio || '', tMin: x?.tMin ?? nuevo.tMin, tCeldaMax: x?.tCeldaMax ?? nuevo.tCeldaMax, notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version }));
+                setEstado(null);
+              }}>
+                Dimensionar desde el consumo
+              </button>
+              {!proyectoId && onIrACotizador && (
+                <button type="button" className="text-[13px] font-semibold px-3 py-2 text-brand-muted hover:text-brand-blue" onClick={onIrACotizador}>Ir al cotizador</button>
+              )}
+            </div>
+            {Array.isArray(d.notasPrevio) && d.notasPrevio.length > 0 && (
+              <div className="mt-3 pl-3 border-l-[3px] border-brand-blue text-[12.5px] text-brand-text" data-testid="base-previo">
+                <strong className="text-[#1E2A40]">{d.origen === 'consumo' ? 'Dimensionamiento preliminar desde el consumo' : 'Dimensionamiento preliminar desde el kit'}</strong>
+                <span className="text-brand-muted">: una base para ajustar y aprobar.</span>
+                <ul className="m-0 mt-1 pl-4">{d.notasPrevio.map((n, i) => <li key={i}>{n}</li>)}</ul>
+              </div>
             )}
           </div>
-        </div>
-      </div>
 
-      {Array.isArray(d.notasPrevio) && d.notasPrevio.length > 0 && (
-        <div className="border border-blue-200 bg-blue-50 rounded-xl px-4 py-3 text-xs text-brand-text" data-testid="base-previo">
-          <strong>{d.origen === 'consumo' ? '⚙ Dimensionamiento preliminar desde el consumo' : '↺ Dimensionamiento preliminar desde el kit'}</strong>
-          <span className="text-brand-muted"> · es una base para ajustar y aprobar</span>
-          <ul className="m-0 mt-1 pl-4">{d.notasPrevio.map((n, i) => <li key={i}>{n}</li>)}</ul>
-        </div>
-      )}
+          <Paso n="1" titulo="Condiciones del sitio">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className={L}>Lugar
+                <input className={INPUT} value={d.sitio || ''} placeholder="Ej. vereda, municipio, altura" onChange={e => cambiar('sitio', e.target.value)} />
+              </label>
+              <label className={L}>Temperatura mínima (°C)
+                <input className={INPUT} inputMode="decimal" aria-label="Temperatura mínima" value={d.tMin} onChange={e => cambiar('tMin', e.target.value)} />
+                <span className="ayuda">La madrugada más fría del lugar. Más frío, más voltaje en los strings.</span>
+              </label>
+              <label className={L}>Temperatura máx. de celda (°C)
+                <input className={INPUT} inputMode="decimal" value={d.tCeldaMax} onChange={e => cambiar('tCeldaMax', e.target.value)} />
+                <span className="ayuda">Panel al sol de mediodía. Más calor, menos voltaje.</span>
+              </label>
+            </div>
+          </Paso>
 
-      {/* 1. Sitio */}
-      <div className={CARD}>
-        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">1. Condiciones del sitio</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="text-xs text-brand-muted">Lugar
-            <input className={INPUT} value={d.sitio || ''} placeholder="Ej. vereda, municipio, altura" onChange={e => cambiar('sitio', e.target.value)} />
-          </label>
-          <label className="text-xs text-brand-muted">Temperatura mínima (°C)
-            <input className={INPUT} inputMode="decimal" aria-label="Temperatura mínima" value={d.tMin} onChange={e => cambiar('tMin', e.target.value)} />
-            <span className="block mt-0.5">La madrugada más fría del lugar. Más frío = más voltaje en los strings.</span>
-          </label>
-          <label className="text-xs text-brand-muted">Temperatura máx. de celda (°C)
-            <input className={INPUT} inputMode="decimal" value={d.tCeldaMax} onChange={e => cambiar('tCeldaMax', e.target.value)} />
-            <span className="block mt-0.5">Panel al sol de mediodía. Más calor = menos voltaje.</span>
-          </label>
-        </div>
-      </div>
+          <Paso n="2" titulo="Equipos">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className={L}>Panel
+                <select className={INPUT} aria-label="Panel" value={d.panel} onChange={e => cambiarEquipo('panel', e.target.value)}>
+                  {de('panel').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
+                </select>
+                {panel && <span className="ayuda">Voc {panel.specs.voc} V, Vmp {panel.specs.vmp} V, Isc {panel.specs.isc} A, Imp {panel.specs.imp} A</span>}
+              </label>
+              <label className={L}>Inversor
+                <select className={INPUT} aria-label="Inversor" value={d.inversor} onChange={e => cambiarEquipo('inversor', e.target.value)}>
+                  {de('inversor').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}{p.fuente === 'experiencia' ? ' (regla Sinergy)' : ''}</option>)}
+                </select>
+                {inversor && (
+                  <span className="ayuda">
+                    {esFoc
+                      ? `Regla Sinergy: strings de ${inv.serie}, máx. ${inv.max_paneles} paneles`
+                      : `${inv.mppts} MPPT × ${inv.strings_por_mppt} strings, máx. ${inv.v_dc_max} V, MPPT ${inv.v_mppt_min}–${inv.v_mppt_max} V, ${inv.i_mppt_max} A`}
+                  </span>
+                )}
+              </label>
+              <label className={L}>Cantidad de paneles
+                <div className="flex gap-2">
+                  <input className={INPUT} inputMode="numeric" aria-label="Cantidad de paneles" value={d.nPaneles} onChange={e => cambiar('nPaneles', e.target.value)} />
+                  <button type="button" className={BOTON1} onClick={() => sugerir()}>Sugerir conexión</button>
+                </div>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-[#EDF1F6]" data-testid="arreglo-inversores">
+              <label className={L}>Cantidad de inversores
+                <input className={INPUT} inputMode="numeric" aria-label="Cantidad de inversores" value={nInv} disabled={cap.maxUnidades === 1}
+                  onChange={e => ponerInversores(e.target.value)} />
+                <span className="ayuda">{cap.maxUnidades === 1 ? 'Este modelo no se conecta en paralelo (solo Sosen o Deye).' : `Este modelo admite hasta ${cap.maxUnidades} en paralelo, con un banco de baterías común.`}</span>
+              </label>
+              <label className="text-[13px] text-brand-text flex items-start gap-2.5 sm:col-span-2 sm:mt-6 cursor-pointer">
+                <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#0040CC]" aria-label="Trifásico" checked={es3f} disabled={!cap.trifasico && !es3f} onChange={e => ponerInversores(e.target.checked ? Math.max(3, nInv) : nInv, e.target.checked)} />
+                <span>
+                  <strong className="text-[#1E2A40]">Trifásico 208/120 V</strong>: 3 inversores, uno por fase (o múltiplos de 3).
+                  {trifasico && !es3f ? <span className="text-amber-700"> La cotización dice servicio trifásico.</span> : ''}
+                  {!cap.trifasico ? <span className="text-brand-muted"> Este modelo no arma trifásico.</span> : ''}
+                </span>
+              </label>
+            </div>
+          </Paso>
 
-      {/* 2. Equipos */}
-      <div className={CARD}>
-        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">2. Equipos</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="text-xs text-brand-muted">Panel
-            <select className={INPUT} aria-label="Panel" value={d.panel} onChange={e => cambiarEquipo('panel', e.target.value)}>
-              {de('panel').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
-            </select>
-            {panel && <span className="block mt-0.5">Voc {panel.specs.voc} V · Vmp {panel.specs.vmp} V · Isc {panel.specs.isc} A · Imp {panel.specs.imp} A</span>}
-          </label>
-          <label className="text-xs text-brand-muted">Inversor
-            <select className={INPUT} aria-label="Inversor" value={d.inversor} onChange={e => cambiarEquipo('inversor', e.target.value)}>
-              {de('inversor').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}{p.fuente === 'experiencia' ? ' (regla Sinergy)' : ''}</option>)}
-            </select>
-            {inversor && (
-              <span className="block mt-0.5">
-                {esFoc
-                  ? `Regla Sinergy: strings de ${inv.serie}, máx. ${inv.max_paneles} paneles`
-                  : `${inv.mppts} MPPT × ${inv.strings_por_mppt} strings · máx. ${inv.v_dc_max} V · MPPT ${inv.v_mppt_min}–${inv.v_mppt_max} V · ${inv.i_mppt_max} A`}
+          <Paso
+            n="3"
+            titulo="Conexión de strings"
+            extra={rango && (
+              <span className="text-[12.5px] text-brand-muted">
+                {rango.porRegla ? `Strings de ${rango.min} paneles (regla Sinergy)` : `Con ${cond.tMin} °C: de ${rango.min} a ${rango.max} paneles por string`}
               </span>
             )}
-          </label>
-          <label className="text-xs text-brand-muted">Cantidad de paneles
-            <div className="flex gap-2">
-              <input className={INPUT} inputMode="numeric" aria-label="Cantidad de paneles" value={d.nPaneles} onChange={e => cambiar('nPaneles', e.target.value)} />
-              <button type="button" className="text-xs font-semibold px-3 rounded-lg bg-brand-blue text-white whitespace-nowrap" onClick={() => sugerir()}>Sugerir conexión</button>
-            </div>
-          </label>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3" data-testid="arreglo-inversores">
-          <label className="text-xs text-brand-muted">Cantidad de inversores
-            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de inversores" value={nInv} disabled={cap.maxUnidades === 1}
-              onChange={e => ponerInversores(e.target.value)} />
-            <span className="block mt-0.5">{cap.maxUnidades === 1 ? 'Este modelo no se conecta en paralelo (solo Sosen o Deye).' : `Este modelo: hasta ${cap.maxUnidades} en paralelo, con un banco de baterías común.`}</span>
-          </label>
-          <label className="text-xs text-brand-text flex items-start gap-2 sm:col-span-2 mt-4">
-            <input type="checkbox" className="mt-0.5" aria-label="Trifásico" checked={es3f} disabled={!cap.trifasico && !es3f} onChange={e => ponerInversores(e.target.checked ? Math.max(3, nInv) : nInv, e.target.checked)} />
-            <span>
-              <strong>Trifásico 208/120 V</strong>: 3 inversores, uno por fase (o múltiplos de 3).
-              {trifasico && !es3f ? <span className="text-amber-700"> La cotización dice servicio trifásico.</span> : ''}
-              {!cap.trifasico ? <span className="text-brand-muted"> Este modelo no arma trifásico.</span> : ''}
-            </span>
-          </label>
-        </div>
-      </div>
-
-      {/* 3. Strings */}
-      <div className={CARD}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">3. Conexión de strings</h3>
-          {rango && (
-            <span className="text-xs text-brand-muted">
-              {rango.porRegla ? `Strings de ${rango.min} paneles (regla Sinergy)` : `Con ${cond.tMin} °C: de ${rango.min} a ${rango.max} paneles por string`}
-            </span>
-          )}
-        </div>
-
-        {esFoc ? (
-          <label className="text-xs text-brand-muted block max-w-xs">Strings de {inv.serie} paneles en paralelo
-            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de strings" value={configs[0]?.mppts?.[0]?.strings.length || 0} onChange={e => ponerStringsFoc(e.target.value)} />
-          </label>
-        ) : (
-          <div className="space-y-3">
-            {configs.map((c, k) => (
-              <div key={k} data-testid={`inversor-${k + 1}`}>
-                {nInv > 1 && (
-                  <div className="text-xs font-bold text-brand-text mb-1">
-                    Inversor {k + 1}{es3f ? ` · fase ${['A', 'B', 'C'][k % 3]}` : ''}
-                    <span className="font-normal text-brand-muted"> · {analisis?.porInversor[k]?.totalPaneles ?? 0} paneles</span>
-                  </div>
-                )}
-                <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(filasMppt, 4)}, minmax(0, 1fr))` }}>
-                  {Array.from({ length: filasMppt }).map((_, i) => (
-                    <div key={i} className="border border-border rounded-lg p-2">
-                      <div className="text-xs font-semibold text-brand-text mb-1">MPPT {i + 1}</div>
-                      {Array.from({ length: strMax }).map((__, j) => (
-                        <label key={j} className="text-[11px] text-brand-muted block">String {j + 1}
-                          <input className={INPUT} inputMode="numeric" aria-label={`${nInv > 1 ? `Inversor ${k + 1} ` : ''}MPPT ${i + 1} string ${j + 1}`} placeholder="—"
-                            value={c.mppts?.[i]?.strings?.[j] ?? ''} onChange={e => ponerString(k, i, j, e.target.value)} />
-                        </label>
+          >
+            {esFoc ? (
+              <label className={`${L} max-w-xs`}>Strings de {inv.serie} paneles en paralelo
+                <input className={INPUT} inputMode="numeric" aria-label="Cantidad de strings" value={configs[0]?.mppts?.[0]?.strings.length || 0} onChange={e => ponerStringsFoc(e.target.value)} />
+              </label>
+            ) : (
+              <div className="space-y-4">
+                {configs.map((c, k) => (
+                  <div key={k} data-testid={`inversor-${k + 1}`}>
+                    {nInv > 1 && (
+                      <div className="text-[13px] font-semibold text-[#1E2A40] mb-1.5">
+                        Inversor {k + 1}{es3f ? `, fase ${['A', 'B', 'C'][k % 3]}` : ''}
+                        <span className="font-normal text-brand-muted"> ({analisis?.porInversor[k]?.totalPaneles ?? 0} paneles)</span>
+                      </div>
+                    )}
+                    <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${Math.min(filasMppt, 4)}, minmax(0, 1fr))` }}>
+                      {Array.from({ length: filasMppt }).map((_, i) => (
+                        <div key={i} className="rounded-xl bg-[#F4F6FA] p-2.5">
+                          <div className="text-[12.5px] font-bold text-[#1E2A40] mb-1.5">MPPT {i + 1}</div>
+                          {Array.from({ length: strMax }).map((__, j) => (
+                            <label key={j} className="block text-[11.5px] text-brand-muted mt-1.5 first-of-type:mt-0">String {j + 1}
+                              <input className={`${INPUT} mt-1`} inputMode="numeric" aria-label={`${nInv > 1 ? `Inversor ${k + 1} ` : ''}MPPT ${i + 1} string ${j + 1}`} placeholder="—"
+                                value={c.mppts?.[i]?.strings?.[j] ?? ''} onChange={e => ponerString(k, i, j, e.target.value)} />
+                            </label>
+                          ))}
+                        </div>
                       ))}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
+            )}
 
-        {analisis && analisis.filas.some(f => f.strings.length) && (
-          <div className="overflow-x-auto mt-3">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-brand-muted border-b border-border">
-                  {nInv > 1 && <th className="py-1 pr-2">Inv.</th>}<th className="py-1 pr-2">{esFoc ? 'Entrada' : 'MPPT'}</th><th className="pr-2">Strings</th><th className="pr-2">Paneles</th>
-                  <th className="pr-2" title={`A ${cond.tMin} °C`}>Voc máx (frío)</th><th className="pr-2" title={`Celda a ${cond.tCeldaMax} °C`}>Vmp mín (calor)</th>
-                  <th className="pr-2">Corriente Imp</th><th className="pr-2">Isc</th><th>kWp</th>
-                </tr>
-              </thead>
-              <tbody>
-                {analisis.filas.filter(f => f.strings.length).map(f => {
-                  const rojoV = !esFoc && f.vocMax > inv.v_dc_max;
-                  const ambarV = !esFoc && f.vmpMin < inv.v_mppt_min;
-                  const ambarI = !esFoc && inv.i_mppt_max && f.imp > inv.i_mppt_max;
-                  const rojoI = !esFoc && inv.isc_mppt_max && f.isc > inv.isc_mppt_max;
-                  return (
-                    <tr key={`${f.inversor}-${f.mppt}`} className="border-b border-border">
-                      {nInv > 1 && <td className="py-1 pr-2">{f.inversor}</td>}
-                      <td className="py-1 pr-2 font-semibold">{f.mppt}</td>
-                      <td className="pr-2">{f.strings.length} × {f.strings.join(' / ')}</td>
-                      <td className="pr-2">{f.paneles}</td>
-                      <td className={`pr-2 ${rojoV ? 'text-red-700 font-bold' : ''}`}>{fmt(f.vocMax, 0)} V{!esFoc ? <span className="text-brand-muted"> / {inv.v_dc_max}</span> : ''}</td>
-                      <td className={`pr-2 ${ambarV ? 'text-amber-700 font-bold' : ''}`}>{fmt(f.vmpMin, 0)} V</td>
-                      <td className={`pr-2 ${ambarI ? 'text-amber-700 font-bold' : ''}`}>{fmt(f.imp)} A{!esFoc && inv.i_mppt_max ? <span className="text-brand-muted"> / {inv.i_mppt_max}</span> : ''}</td>
-                      <td className={`pr-2 ${rojoI ? 'text-red-700 font-bold' : ''}`}>{fmt(f.isc)} A</td>
-                      <td>{fmt(f.potencia / 1000, 2)}</td>
+            {analisis && analisis.filas.some(f => f.strings.length) && (
+              <div className="overflow-x-auto mt-4">
+                <table className="tabla">
+                  <thead>
+                    <tr>
+                      {nInv > 1 && <th>Inv.</th>}<th>{esFoc ? 'Entrada' : 'MPPT'}</th><th>Strings</th><th>Paneles</th>
+                      <th title={`A ${cond.tMin} °C`}>Voc máx (frío)</th><th title={`Celda a ${cond.tCeldaMax} °C`}>Vmp mín (calor)</th>
+                      <th>Corriente Imp</th><th>Isc</th><th className="text-right">kWp</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  </thead>
+                  <tbody>
+                    {analisis.filas.filter(f => f.strings.length).map(f => {
+                      const rojoV = !esFoc && f.vocMax > inv.v_dc_max;
+                      const ambarV = !esFoc && f.vmpMin < inv.v_mppt_min;
+                      const ambarI = !esFoc && inv.i_mppt_max && f.imp > inv.i_mppt_max;
+                      const rojoI = !esFoc && inv.isc_mppt_max && f.isc > inv.isc_mppt_max;
+                      return (
+                        <tr key={`${f.inversor}-${f.mppt}`}>
+                          {nInv > 1 && <td>{f.inversor}</td>}
+                          <td className="font-semibold">{f.mppt}</td>
+                          <td>{f.strings.length} × {f.strings.join(' / ')}</td>
+                          <td>{f.paneles}</td>
+                          <td className={rojoV ? 'text-red-700 font-bold' : ''}>{fmt(f.vocMax, 0)} V{!esFoc ? <span className="text-brand-muted"> / {inv.v_dc_max}</span> : ''}</td>
+                          <td className={ambarV ? 'text-amber-700 font-bold' : ''}>{fmt(f.vmpMin, 0)} V</td>
+                          <td className={ambarI ? 'text-amber-700 font-bold' : ''}>{fmt(f.imp)} A{!esFoc && inv.i_mppt_max ? <span className="text-brand-muted"> / {inv.i_mppt_max}</span> : ''}</td>
+                          <td className={rojoI ? 'text-red-700 font-bold' : ''}>{fmt(f.isc)} A</td>
+                          <td className="text-right">{fmt(f.potencia / 1000, 2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-        {analisis && (
-          <p className="text-xs mt-2 mb-0 text-brand-text" data-testid="resumen-strings">
-            <strong>{analisis.totalPaneles} paneles</strong> · {fmt(analisis.potenciaDc / 1000, 2)} kWp
-            {nInv > 1 ? ` · ${nInv} inversores = ${fmt(analisis.potenciaAc / 1000)} kW${es3f ? ' (trifásico)' : ''}` : ''}
-            {analisis.relacionDcAc !== null ? ` · paneles/inversor ${fmt(analisis.relacionDcAc * 100, 0)} %` : ''}
-            {totalDistinto ? <span className="text-amber-700"> · la cantidad de paneles indicada es {d.nPaneles}</span> : ''}
-            {' · '}
-            <span className={analisis.valido ? 'text-green-700 font-semibold' : 'text-red-700 font-semibold'}>{analisis.valido ? 'Conexión válida' : 'Conexión con errores'}</span>
-          </p>
-        )}
-      </div>
+            {analisis && (
+              <p className="text-[13px] mt-3 mb-0 text-brand-text" data-testid="resumen-strings">
+                <span className={`inline-block mr-2 px-2 py-px rounded-full text-[12px] font-semibold ${analisis.valido ? 'bg-[#D6F5E5] text-[#0B5E3B]' : 'bg-red-100 text-red-800'}`}>{analisis.valido ? 'Conexión válida' : 'Conexión con errores'}</span>
+                <strong className="text-[#1E2A40]">{analisis.totalPaneles} paneles</strong>, {fmt(analisis.potenciaDc / 1000, 2)} kWp
+                {nInv > 1 ? `, ${nInv} inversores = ${fmt(analisis.potenciaAc / 1000)} kW${es3f ? ' (trifásico)' : ''}` : ''}
+                {analisis.relacionDcAc !== null ? `, paneles/inversor ${fmt(analisis.relacionDcAc * 100, 0)} %` : ''}
+                {totalDistinto ? <span className="text-amber-700">. La cantidad de paneles indicada es {d.nPaneles}</span> : ''}
+              </p>
+            )}
+          </Paso>
 
-      {/* 4. Baterías */}
-      <div className={CARD}>
-        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">4. Banco de baterías</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="text-xs text-brand-muted sm:col-span-2">Batería
-            <select className={INPUT} aria-label="Batería" value={d.bateria} onChange={e => cambiarEquipo('bateria', e.target.value)}>
-              <option value="">Sin baterías</option>
-              {de('bateria').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
-            </select>
-          </label>
-          <label className="text-xs text-brand-muted">Cantidad
-            <div className="flex gap-2">
-              <input className={INPUT} inputMode="numeric" aria-label="Cantidad de baterías" value={d.nBaterias} onChange={e => cambiar('nBaterias', e.target.value)} />
-              <button type="button" className="text-xs font-semibold px-3 rounded-lg bg-brand-blue text-white whitespace-nowrap" onClick={sugerirBanco}>Sugerir baterías</button>
+          <Paso n="4" titulo="Banco de baterías" ayuda="Reglas Sinergy: en 24 V siempre 2 baterías de 12,8 V en serie; en 48 V baterías de 51,2 V (5,1 kW recomendados la de 11 kWh, 7,5 kW la de 16 kWh).">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <label className={`${L} sm:col-span-2`}>Batería
+                <select className={INPUT} aria-label="Batería" value={d.bateria} onChange={e => cambiarEquipo('bateria', e.target.value)}>
+                  <option value="">Sin baterías</option>
+                  {de('bateria').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
+                </select>
+              </label>
+              <label className={L}>Cantidad
+                <div className="flex gap-2">
+                  <input className={INPUT} inputMode="numeric" aria-label="Cantidad de baterías" value={d.nBaterias} onChange={e => cambiar('nBaterias', e.target.value)} />
+                  <button type="button" className={BOTON1} onClick={sugerirBanco}>Sugerir baterías</button>
+                </div>
+              </label>
             </div>
-          </label>
-        </div>
-        <p className="text-xs text-brand-muted mt-1 mb-0">
-          Reglas Sinergy: en 24 V siempre 2 baterías de 12,8 V en serie; en 48 V baterías de 51,2 V (5,1 kW recomendados la de 11 kWh, 7,5 kW la de 16 kWh).
-        </p>
-        {banco && (
-          <p className="text-xs mt-2 mb-0 text-brand-text" data-testid="resumen-baterias">
-            {banco.serie > 1 ? `${banco.cantidad} baterías = ${banco.grupos} grupo(s) de ${banco.serie} en serie · ` : ''}
-            <strong>{fmt(banco.kwh, 2)} kWh útiles</strong>
-            {banco.pBanco ? ` · ${fmt(banco.pBanco / 1000)} kW recomendados` : banco.iDescarga ? ` · entregan hasta ${banco.iDescarga} A${banco.iInversor ? ` (el inversor pide hasta ${banco.iInversor} A)` : ''}` : ''}
-            {resultado?.bateriaNominal ? ` · la cotización pide ${fmt(resultado.bateriaNominal, 2)} kWh` : ''}
-            {resultado?.cargaContinua ? ` y ${fmt(resultado.cargaContinua / 1000)} kW continuos` : ''}
-          </p>
-        )}
-      </div>
+            {banco && (
+              <p className="text-[13px] mt-3 mb-0 text-brand-text" data-testid="resumen-baterias">
+                {banco.serie > 1 ? `${banco.cantidad} baterías = ${banco.grupos} grupo(s) de ${banco.serie} en serie. ` : ''}
+                <strong className="text-[#1E2A40]">{fmt(banco.kwh, 2)} kWh útiles</strong>
+                {banco.pBanco ? `, ${fmt(banco.pBanco / 1000)} kW recomendados` : banco.iDescarga ? `, entregan hasta ${banco.iDescarga} A${banco.iInversor ? ` (el inversor pide hasta ${banco.iInversor} A)` : ''}` : ''}
+                {resultado?.bateriaNominal ? `. La cotización pide ${fmt(resultado.bateriaNominal, 2)} kWh` : ''}
+                {resultado?.cargaContinua ? ` y ${fmt(resultado.cargaContinua / 1000)} kW continuos` : ''}
+              </p>
+            )}
+          </Paso>
 
-      {/* Avisos */}
-      {grupos.length > 0 && (
-        <div className={`${CARD} space-y-2`} data-testid="avisos-ingenieria">
-          {grupos.map(g => (
-            <div key={g.n} className={`border rounded-lg px-3 py-2 text-xs ${ESTILO[g.n]}`}>
-              <strong>{TITULO[g.n]}</strong>
-              <ul className="m-0 mt-1 pl-4">{g.items.map((a, i) => <li key={i}>{a.texto}</li>)}</ul>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 5. Cambios para el asesor */}
-      <div className={CARD} data-testid="cambios-ingenieria">
-        <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">5. Cambios frente a la cotización</h3>
-        <p className="text-xs text-brand-muted mt-0 mb-2">Esto es lo que verá el asesor en el proyecto (sin precios de compra).</p>
-        <ul className="text-xs text-brand-text m-0 pl-4">{cambiosInfo.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
-        <p className="text-xs font-semibold text-brand-text mt-2 mb-1">Equipos finales</p>
-        <ul className="text-xs text-brand-text m-0 pl-4">{cambiosInfo.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
-        <label className="text-xs text-brand-muted block mt-3">Notas para el asesor y el cliente
-          <textarea className={`${INPUT} min-h-[70px]`} aria-label="Notas de Ingeniería" value={d.notas || ''} placeholder="Ej. El techo solo permite 18 paneles; se cambia a 585 W. Se requiere breaker de 63 A en el tablero."
-            onChange={e => cambiar('notas', e.target.value)} />
-        </label>
-      </div>
-
-      {/* 6. Estructura y materiales */}
-      {mats && (
-        <div className={CARD} data-testid="materiales-ingenieria">
-          <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">6. Estructura, cable y caja combinadora (previo)</h3>
-          <p className="text-xs text-brand-muted mt-0 mb-2">Cálculo preliminar con las reglas de Sinergy; ajústelo con la visita de campo.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <label className="text-xs text-brand-muted">Techo
-              <select className={INPUT} aria-label="Tipo de techo" value={pm.techo} onChange={e => cambiarMat('techo', e.target.value)}>
-                <option value="madera">Vigas de madera (hanger wood)</option>
-                <option value="metal">Estructura metálica (hanger bolt)</option>
-              </select>
-            </label>
-            <label className="text-xs text-brand-muted">Paneles por fila (máx.)
-              <input className={INPUT} inputMode="numeric" aria-label="Paneles por fila" value={pm.panelesPorFila} onChange={e => cambiarMat('panelesPorFila', e.target.value)} />
-            </label>
-            <label className="text-xs text-brand-muted">Distancia entre hangers (mm)
-              <input className={INPUT} inputMode="numeric" value={pm.espaciadoAnclajeMm} onChange={e => cambiarMat('espaciadoAnclajeMm', e.target.value)} />
-            </label>
-            <label className="text-xs text-brand-muted">Cable por panel (m)
-              <input className={INPUT} inputMode="decimal" value={pm.cablePorPanelM} onChange={e => cambiarMat('cablePorPanelM', e.target.value)} />
-            </label>
-            <label className="text-xs text-brand-muted col-span-2 sm:col-span-4">¿Requiere construir estructura? (déjelo vacío si no)
-              <input className={INPUT} aria-label="Estructura adicional" value={pm.estructuraAdicional || ''} placeholder="Ej. pérgola metálica de 6 × 4 m en el patio" onChange={e => cambiarMat('estructuraAdicional', e.target.value)} />
-            </label>
-          </div>
-          <div className="overflow-x-auto mt-3">
-            <table className="w-full text-xs">
-              <thead><tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Material</th><th className="pr-2">Código</th><th className="pr-2">Cant.</th><th className="pr-2 text-right">Unitario</th><th className="pr-2 text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr></thead>
-              <tbody>
-                {costoMats.lineas.map((l, i) => (
-                  <tr key={i} className="border-b border-border">
-                    <td className="py-1 pr-2">{l.concepto}</td><td className="pr-2">{l.codigo}</td><td className="pr-2">{l.cantidad} {l.unidad}</td>
-                    <td className="pr-2 text-right">{pesos(l.unitario)}</td><td className="pr-2 text-right">{pesos(l.total)}</td><td className="text-right">{pesos(l.totalIva ?? l.total)}</td>
-                  </tr>
-                ))}
-                <tr className="font-semibold"><td className="py-1" colSpan={4}>Total materiales</td><td className="pr-2 text-right">{pesos(costoMats.total)}</td><td className="text-right">{pesos(costoMats.totalIva)}</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <ul className="text-xs text-brand-muted m-0 mt-2 pl-4">{mats.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>
-        </div>
-      )}
-
-      {/* 7. Costos (solo Preventa/Admin) */}
-      {costos && (
-        <div className={CARD} data-testid="costos-ingenieria">
-          <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">7. Costo de equipos principales</h3>
-          <p className="text-xs text-brand-muted mt-0 mb-2">Precios de compra de la lista del proveedor (Administración). Solo los ven Preventa y Admin; no se guardan en el proyecto.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Equipo</th><th className="pr-2">Código</th><th className="pr-2">Cant.</th><th className="pr-2 text-right">Unitario</th><th className="pr-2 text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr>
-              </thead>
-              <tbody>
-                {costos.lineas.map((l, i) => (
-                  <tr key={i} className="border-b border-border">
-                    <td className="py-1 pr-2">{l.equipo}</td><td className="pr-2">{l.codigo || '—'}</td><td className="pr-2">{l.cantidad}</td>
-                    <td className="pr-2 text-right">{pesos(l.unitario)}</td><td className="pr-2 text-right">{pesos(l.total)}</td><td className="text-right">{pesos(l.totalIva ?? l.total)}</td>
-                  </tr>
-                ))}
-                <tr className="font-semibold"><td className="py-1" colSpan={4}>Total equipos principales</td><td className="pr-2 text-right">{pesos(costos.total)}</td><td className="text-right">{pesos(costos.totalIva)}</td></tr>
-                {costoMats && (
-                  <tr className="font-bold text-brand-text border-t-2 border-border" data-testid="total-proyecto"><td className="py-1" colSpan={4}>Total equipos + materiales</td><td className="pr-2 text-right">{pesos(costos.total + costoMats.total)}</td><td className="text-right">{pesos(costos.totalIva + costoMats.totalIva)}</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          {costos.sinPrecio.length > 0 && <p className="text-xs text-amber-700 mt-2 mb-0">Sin precio en la lista: {costos.sinPrecio.join(', ')}. Vincúlelo en Administración.</p>}
-          {kit?.precio_contado ? <p className="text-xs text-brand-muted mt-2 mb-0">Precio de venta del Kit {kit.codigo} (contado, con instalación): {pesos(kit.precio_contado)}. Faltan protecciones (breakers, DPS) y mano de obra.</p> : null}
-        </div>
-      )}
-
-      <div className={`${CARD} space-y-3`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={!proyectoId || guardando} onClick={() => guardar('borrador')}
-            className="text-sm font-semibold px-4 py-2 rounded-lg border border-brand-blue text-brand-blue bg-white disabled:opacity-50">
-            Guardar borrador
-          </button>
-          <button type="button" disabled={!puedeAprobar || guardando} onClick={() => guardar('aprobado')}
-            className="text-sm font-semibold px-4 py-2 rounded-lg bg-green-700 text-white disabled:opacity-50">
-            {guardando ? 'Guardando…' : '✓ Aprobar diseño'}
-          </button>
-          {!puedeAprobar && proyectoId && <span className="text-xs text-brand-muted">Para aprobar, corrija los avisos en rojo{totalDistinto ? ' y cuadre la cantidad de paneles' : ''}.</span>}
-          {estado && (
-            <span role="status" className={`text-xs ${estado.tipo === 'danger' ? 'text-brand-danger' : estado.tipo === 'success' ? 'text-green-700' : 'text-amber-700'}`}>{estado.mensaje}</span>
+          {mats && (
+            <Paso n="5" titulo="Armado en el techo y materiales" ayuda="Arme los paneles como van a quedar: el armado define rieles, empalmes, hangers y clamps. Ajústelo con la visita de campo." data-testid="materiales-ingenieria">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end mb-5">
+                <label className={`${L} col-span-2 sm:col-span-1`}>Techo
+                  <select className={INPUT} aria-label="Tipo de techo" value={pm.techo} onChange={e => cambiarMat('techo', e.target.value)}>
+                    <option value="madera">Vigas de madera (hanger wood)</option>
+                    <option value="metal">Estructura metálica (hanger bolt)</option>
+                  </select>
+                </label>
+                <label className={L}>Paneles por fila (automático)
+                  <input className={INPUT} inputMode="numeric" aria-label="Paneles por fila" value={pm.panelesPorFila} onChange={e => cambiarMat('panelesPorFila', e.target.value)} />
+                </label>
+                <label className={L}>Cable por panel (m)
+                  <input className={INPUT} inputMode="decimal" value={pm.cablePorPanelM} onChange={e => cambiarMat('cablePorPanelM', e.target.value)} />
+                </label>
+                <label className={`${L} col-span-2 sm:col-span-1`}>¿Construir estructura?
+                  <input className={INPUT} aria-label="Estructura adicional" value={pm.estructuraAdicional || ''} placeholder="Ej. pérgola de 6 × 4 m" onChange={e => cambiarMat('estructuraAdicional', e.target.value)} />
+                </label>
+              </div>
+              <ArmadoPaneles
+                armado={armadoActual}
+                panel={panel}
+                techo={pm.techo}
+                nPaneles={num(d.nPaneles)}
+                onChange={a => cambiarMat('armado', { ...a, automatico: false })}
+                onUsarPaneles={n => sugerir(n)}
+                onRearmar={armadoPropio ? () => cambiarMat('armado', null) : undefined}
+              />
+              <div className="overflow-x-auto mt-4">
+                <table className="tabla">
+                  <thead><tr><th>Material</th><th>Código</th><th>Cant.</th><th className="text-right">Unitario</th><th className="text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr></thead>
+                  <tbody>
+                    {costoMats.lineas.map((l, i) => (
+                      <tr key={i}>
+                        <td>{l.concepto}</td><td className="text-brand-muted">{l.codigo}</td><td>{l.cantidad} {l.unidad}</td>
+                        <td className="text-right">{pesos(l.unitario)}</td><td className="text-right">{pesos(l.total)}</td><td className="text-right">{pesos(l.totalIva ?? l.total)}</td>
+                      </tr>
+                    ))}
+                    <tr className="total"><td colSpan={4}>Total materiales</td><td className="text-right">{pesos(costoMats.total)}</td><td className="text-right">{pesos(costoMats.totalIva)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul className="text-[12px] text-brand-muted m-0 mt-2 pl-4">{mats.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </Paso>
           )}
+
+          {costos && (
+            <Paso n="6" titulo="Costo de equipos principales" ayuda="Precios de compra de la lista del proveedor. Solo los ven Preventa y Admin; no se guardan en el proyecto." data-testid="costos-ingenieria">
+              <div className="overflow-x-auto">
+                <table className="tabla">
+                  <thead>
+                    <tr><th>Equipo</th><th>Código</th><th>Cant.</th><th className="text-right">Unitario</th><th className="text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr>
+                  </thead>
+                  <tbody>
+                    {costos.lineas.map((l, i) => (
+                      <tr key={i}>
+                        <td>{l.equipo}</td><td className="text-brand-muted">{l.codigo || '—'}</td><td>{l.cantidad}</td>
+                        <td className="text-right">{pesos(l.unitario)}</td><td className="text-right">{pesos(l.total)}</td><td className="text-right">{pesos(l.totalIva ?? l.total)}</td>
+                      </tr>
+                    ))}
+                    <tr className="total"><td colSpan={4}>Total equipos principales</td><td className="text-right">{pesos(costos.total)}</td><td className="text-right">{pesos(costos.totalIva)}</td></tr>
+                    {costoMats && (
+                      <tr className="total text-[14px]" data-testid="total-proyecto"><td colSpan={4}>Total equipos + materiales</td><td className="text-right">{pesos(costos.total + costoMats.total)}</td><td className="text-right">{pesos(costos.totalIva + costoMats.totalIva)}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {costos.sinPrecio.length > 0 && <p className="text-[12.5px] text-amber-700 mt-2 mb-0">Sin precio en la lista: {costos.sinPrecio.join(', ')}. Vincúlelo en Administración.</p>}
+              {kit?.precio_contado ? <p className="text-[12.5px] text-brand-muted mt-2 mb-0">Precio de venta del Kit {kit.codigo} (contado, con instalación): {pesos(kit.precio_contado)}. Faltan protecciones (breakers, DPS) y mano de obra.</p> : null}
+            </Paso>
+          )}
+
+          <Paso n={mats && costos ? '7' : '5'} titulo="Lo que verá el asesor" ayuda="Cambios frente a la cotización y equipos finales, sin precios de compra." data-testid="cambios-ingenieria">
+            <ul className="text-[13px] text-brand-text m-0 pl-4">{cambiosInfo.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
+            <p className="text-[12.5px] font-semibold text-[#1E2A40] mt-3 mb-1">Equipos finales</p>
+            <ul className="text-[13px] text-brand-text m-0 pl-4">{cambiosInfo.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
+            <label className={`${L} mt-4`}>Notas para el asesor y el cliente
+              <textarea className={`${INPUT} min-h-[80px]`} aria-label="Notas de Ingeniería" value={d.notas || ''} placeholder="Ej. El techo solo permite 18 paneles; se cambia a 585 W. Se requiere breaker de 63 A en el tablero."
+                onChange={e => cambiar('notas', e.target.value)} />
+            </label>
+          </Paso>
         </div>
-        {Array.isArray(d.historial) && d.historial.length > 0 && (
-          <details className="text-xs" data-testid="historial-ingenieria">
-            <summary className="cursor-pointer text-brand-blue">Historial ({d.historial.length})</summary>
-            <ul className="m-0 mt-1 pl-4">
-              {[...d.historial].reverse().map((h, i) => (
-                <li key={i}><strong>{ESTADOS_ING[h.estado]?.texto || h.estado}</strong> · {h.por} · {fecha(h.en)}{h.cambios?.length ? ` — ${h.cambios.join('; ')}` : ''}</li>
-              ))}
+
+        {/* ===== Placa del diseño ===== */}
+        <aside className="mt-6 lg:mt-0 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto space-y-4 pb-1">
+          <div className="placa">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] text-white/75">Placa del diseño</span>
+              {est
+                ? <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full ${est.clase}`} data-testid="estado-ingenieria">{est.texto}</span>
+                : <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white">Sin guardar</span>}
+            </div>
+            <div className="text-[20px] font-bold leading-tight mt-2 mb-3 truncate">{proyectoId ? cliente || 'Cliente sin nombre' : 'Sin proyecto abierto'}</div>
+            <ul className="placa-filas">
+              <li><span>Paneles</span><span>{analisis ? analisis.totalPaneles : d.nPaneles} × {panel ? `${panel.specs.pmax} W` : '—'}</span></li>
+              <li><span>Potencia</span><span>{analisis ? `${fmt(analisis.potenciaDc / 1000, 2)} kWp` : '—'}</span></li>
+              <li><span>Inversor</span><span>{nInv > 1 ? `${nInv} × ` : ''}{inversor ? inversor.nombre : '—'}{es3f ? ' (3F)' : ''}</span></li>
+              <li><span>Strings</span><span className={analisis?.valido ? '' : '!text-[#FFB4A1]'}>{analisis ? (analisis.valido ? 'Válidos' : 'Con errores') : '—'}</span></li>
+              <li><span>Baterías</span><span>{bateria && banco ? `${d.nBaterias} × ${fmt(bateria.specs.kwh_util, 2)} kWh = ${fmt(banco.kwh, 1)} kWh` : 'Sin baterías'}</span></li>
+              {mats && <li><span>Estructura</span><span>{mats.estructura.totales.rieles} rieles, {mats.estructura.totales.hangers} hangers</span></li>}
             </ul>
-          </details>
-        )}
+            {totalCostoIva !== null && (
+              <div className="mt-4 pt-3 border-t border-white/20">
+                <div className="text-[12.5px] text-white/75">Costo {costoMats ? 'equipos + materiales' : 'de equipos'} con IVA</div>
+                <div className="placa-cifra">{pesos(totalCostoIva)}</div>
+                {kit?.precio_contado ? <div className="text-[12px] text-white/70 mt-1">Venta del Kit {kit.codigo}: {pesos(kit.precio_contado)}</div> : null}
+              </div>
+            )}
+          </div>
+
+          <div className="hoja !p-4 space-y-2.5">
+            <button type="button" disabled={!puedeAprobar || guardando} onClick={() => guardar('aprobado')}
+              className="w-full text-sm font-semibold px-4 py-2.5 rounded-lg bg-[#0E7A4D] hover:bg-[#0B6340] text-white disabled:bg-[#C9D2DF]">
+              {guardando ? 'Guardando…' : '✓ Aprobar diseño'}
+            </button>
+            <button type="button" disabled={!proyectoId || guardando} onClick={() => guardar('borrador')}
+              className="w-full text-sm font-semibold px-4 py-2.5 rounded-lg border border-brand-blue text-brand-blue bg-white hover:bg-blue-50 disabled:opacity-40">
+              Guardar borrador
+            </button>
+            {!puedeAprobar && proyectoId && <p className="text-[12px] text-brand-muted m-0">Para aprobar, corrija los avisos en rojo{totalDistinto || armadoDistinto ? ' y cuadre la cantidad de paneles' : ''}.</p>}
+            {!proyectoId && <p className="text-[12px] text-brand-muted m-0">Abra un proyecto para poder guardar.</p>}
+            {estado && (
+              <p role="status" className={`text-[12.5px] m-0 ${estado.tipo === 'danger' ? 'text-brand-danger' : estado.tipo === 'success' ? 'text-[#0E7A4D] font-semibold' : 'text-amber-700'}`}>{estado.mensaje}</p>
+            )}
+            {d.aprobacion && (
+              <p className="text-[12.5px] text-[#0B5E3B] m-0">Aprobado por <strong>{d.aprobacion.por}</strong>, {fecha(d.aprobacion.en)}</p>
+            )}
+            {Array.isArray(d.historial) && d.historial.length > 0 && (
+              <details className="text-[12.5px]" data-testid="historial-ingenieria">
+                <summary className="cursor-pointer text-brand-blue font-semibold">Historial ({d.historial.length})</summary>
+                <ul className="m-0 mt-1.5 pl-4 space-y-1">
+                  {[...d.historial].reverse().map((h, i) => (
+                    <li key={i}><strong>{ESTADOS_ING[h.estado]?.texto || h.estado}</strong>, {h.por}, {fecha(h.en)}{h.cambios?.length ? `: ${h.cambios.join('; ')}` : ''}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+
+          {grupos.length > 0 && (
+            <div className="hoja !p-4 space-y-3" data-testid="avisos-ingenieria">
+              <h2 className="text-[14px] font-bold text-[#1E2A40] m-0">Avisos del diseño</h2>
+              {grupos.map(g => (
+                <div key={g.n}>
+                  <div className="text-[12.5px] font-semibold text-[#1E2A40] mb-1.5">{TITULO[g.n]}</div>
+                  <ul className="space-y-1.5 m-0 p-0 list-none">
+                    {g.items.map((a, i) => <li key={i} className={`text-[12.5px] leading-snug pl-3 border-l-[3px] ${ESTILO[g.n]}`}>{a.texto}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
