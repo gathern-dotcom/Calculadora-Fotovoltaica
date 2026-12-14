@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { cambiosFrenteAKit, costoEquipos, dimensionarPreliminar, rangoSerie, sugerirBaterias, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
+import { cambiosFrenteAKit, capacidadArreglo, costoEquipos, dimensionarPreliminar, inversorEquivalente, rangoSerie, sugerirArreglo, sugerirBaterias, sugerirStrings, validarArreglo, validarBaterias } from '../lib/ingenieria';
 import { equiposDelKit } from '../lib/catalogo';
 import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
 
@@ -35,6 +35,9 @@ function disenoDesdeConsumo(equipos, condiciones, resultado, trifasico) {
     panel: p.panel.modelo,
     inversor: p.inversor.modelo,
     nPaneles: p.nPaneles,
+    nInversores: p.nInversores,
+    trifasico: p.trifasico,
+    configs: p.configs,
     config: p.config,
     bateria: p.bateria?.modelo || '',
     nBaterias: p.nBaterias,
@@ -65,6 +68,9 @@ function disenoDesdeKitBase(kit, equipos, condiciones, resultado) {
     inversor: inversor?.modelo || '',
     nPaneles,
     config: sug ? sug.config : { mppts: [{ strings: [] }] },
+    configs: [sug ? sug.config : { mppts: [{ strings: [] }] }],
+    nInversores: 1,
+    trifasico: false,
     panelAproximado: base.panelAproximado || null,
     bateria: base.bateria?.modelo || sugBat?.bateria.modelo || '',
     nBaterias: base.bateria ? base.nBaterias || 0 : sugBat?.cantidad || 0
@@ -92,15 +98,20 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const cond = d ? { tMin: num(d.tMin), tCeldaMax: num(d.tCeldaMax) || 70 } : condiciones;
   const inv = inversor?.specs || {};
   const esFoc = inv.familia === 'foc';
+  // Varios inversores: una conexión de strings por equipo (los diseños viejos tienen solo "config")
+  const configs = d ? (Array.isArray(d.configs) && d.configs.length ? d.configs : [d.config || { mppts: [{ strings: [] }] }]) : [];
+  const nInv = configs.length || 1;
+  const cap = inversor ? capacidadArreglo(inversor) : { maxUnidades: 1, trifasico: false };
+  const es3f = Boolean(d?.trifasico);
 
-  const analisis = useMemo(() => (panel && inversor && d ? validarStrings(panel, inversor, d.config, cond) : null), [panel, inversor, d, cond.tMin, cond.tCeldaMax]); // eslint-disable-line react-hooks/exhaustive-deps
+  const analisis = useMemo(() => (panel && inversor && d ? validarArreglo(panel, inversor, configs, cond, { trifasico: es3f }) : null), [panel, inversor, d, cond.tMin, cond.tCeldaMax]); // eslint-disable-line react-hooks/exhaustive-deps
   const rango = panel && inversor ? rangoSerie(panel, inversor, cond) : null;
-  const banco = inversor && bateria && d ? validarBaterias(inversor, bateria, d.nBaterias, requerido(resultado)) : null;
-  const eqDiseno = d ? { panel, inversor, bateria, nPaneles: num(d.nPaneles), nBaterias: bateria ? num(d.nBaterias) : 0, config: d.config } : null;
+  const banco = inversor && bateria && d ? validarBaterias(inversorEquivalente(inversor, nInv), bateria, d.nBaterias, requerido(resultado)) : null;
+  const eqDiseno = d ? { panel, inversor, bateria, nPaneles: num(d.nPaneles), nBaterias: bateria ? num(d.nBaterias) : 0, config: configs[0], configs, nInversores: nInv, trifasico: es3f } : null;
   const cambiosInfo = eqDiseno && panel && inversor ? cambiosFrenteAKit(kit, eqDiseno) : { cambios: [], equipos: [] };
   const costos = eqDiseno ? costoEquipos(eqDiseno, precios) : null;
   const pm = { ...PARAMETROS_MATERIALES, ...(d?.materiales || {}) };
-  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: d.config, parametros: { ...pm, panelesPorFila: num(pm.panelesPorFila), espaciadoAnclajeMm: num(pm.espaciadoAnclajeMm), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
+  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: configs[0], configs, parametros: { ...pm, panelesPorFila: num(pm.panelesPorFila), espaciadoAnclajeMm: num(pm.espaciadoAnclajeMm), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
   const costoMats = mats ? costearLineas(mats.lineas, precios) : null;
   // Lo que ve el asesor: equipos + estructura (sin precios)
   const resumenEstructura = mats
@@ -118,13 +129,25 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const cambiarMat = (campo, valor) => setDiseno(x => ({ ...x, materiales: { ...PARAMETROS_MATERIALES, ...(x.materiales || {}), [campo]: valor } }));
   const sugerir = (n = d.nPaneles) => {
     if (!panel || !inversor) return;
-    const s = sugerirStrings(panel, inversor, num(n), cond);
+    const s = sugerirArreglo(panel, inversor, num(n), nInv, cond);
     if (!s) {
-      setEstado({ tipo: 'danger', mensaje: `No hay una conexión válida para ${n} paneles con este inversor y este panel. Cambie la cantidad o el inversor.` });
+      setEstado({ tipo: 'danger', mensaje: `No hay una conexión válida para ${n} paneles con ${nInv > 1 ? `${nInv} inversores` : 'este inversor'} y este panel. Cambie la cantidad de paneles o de inversores.` });
       return;
     }
-    setDiseno(x => ({ ...x, config: s.config, nPaneles: s.paneles }));
+    setDiseno(x => ({ ...x, configs: s.configs, config: s.configs[0], nInversores: s.configs.length, nPaneles: s.paneles }));
     setEstado(s.exacto ? null : { tipo: 'warning', mensaje: `Con ${n} paneles no hay conexión válida: se propone ${s.paneles}.` });
+  };
+  // Cambia la cantidad de inversores y reparte los paneles de nuevo
+  const ponerInversores = (cantidad, trifasicoNuevo = es3f) => {
+    let q = Math.max(1, Math.round(num(cantidad)) || 1);
+    if (trifasicoNuevo && q % 3 !== 0) q = Math.max(3, Math.round(q / 3) * 3);
+    const s = panel && inversor ? sugerirArreglo(panel, inversor, num(d.nPaneles), q, cond) : null;
+    setDiseno(x => {
+      const actuales = Array.isArray(x.configs) && x.configs.length ? x.configs : [x.config || { mppts: [] }];
+      const nuevos = s ? s.configs : Array.from({ length: q }, (_, i) => actuales[i] || actuales[0] || { mppts: [] });
+      return { ...x, trifasico: trifasicoNuevo, nInversores: q, configs: nuevos, config: nuevos[0], ...(s ? { nPaneles: s.paneles } : {}) };
+    });
+    setEstado(s ? (s.exacto ? null : { tipo: 'warning', mensaje: `Con ${q} inversores se proponen ${s.paneles} paneles.` }) : { tipo: 'warning', mensaje: `No se encontró un reparto válido de ${d.nPaneles} paneles en ${q} inversores: ajuste la cantidad de paneles.` });
   };
   const sugerirBanco = () => {
     const s = inversor ? sugerirBaterias(inversor, equipos.filter(e => e.tipo === 'bateria'), requerido(resultado)) : null;
@@ -136,20 +159,22 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
     setDiseno(x => ({ ...x, [campo]: modelo }));
     setEstado(null);
   };
-  const ponerString = (i, j, valor) => {
+  const ponerString = (k, i, j, valor) => {
     setDiseno(x => {
-      const mppts = x.config.mppts.map(m => ({ strings: [...m.strings] }));
+      const todas = (Array.isArray(x.configs) && x.configs.length ? x.configs : [x.config || { mppts: [] }]).map(c => ({ mppts: (c.mppts || []).map(m => ({ strings: [...(m.strings || [])] })) }));
+      const mppts = todas[k].mppts;
       while (mppts.length <= i) mppts.push({ strings: [] });
       const v = Math.max(0, Math.round(num(valor)));
       if (v === 0) mppts[i].strings.splice(j, 1);
       else mppts[i].strings[j] = v;
       mppts[i].strings = mppts[i].strings.filter(Boolean);
-      return { ...x, config: { mppts } };
+      return { ...x, configs: todas, config: todas[0] };
     });
   };
   const ponerStringsFoc = cantidad => {
     const k = Math.max(0, Math.round(num(cantidad)));
-    setDiseno(x => ({ ...x, config: { mppts: [{ strings: Array(k).fill(inv.serie || 1) }] } }));
+    const c = { mppts: [{ strings: Array(k).fill(inv.serie || 1) }] };
+    setDiseno(x => ({ ...x, configs: [c], config: c, nInversores: 1 }));
   };
 
   const guardar = async estadoNuevo => {
@@ -159,6 +184,10 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
       const { aprobacion, historial, version, ...base } = d; // los pone la base de datos
       await onGuardar({
         ...base,
+        configs,
+        config: configs[0],
+        nInversores: nInv,
+        trifasico: es3f,
         estado: estadoNuevo,
         kitCodigo: kit?.codigo || null,
         cambios: [...cambiosInfo.cambios, ...(pm.estructuraAdicional?.trim() ? [`Requiere construir estructura: ${pm.estructuraAdicional.trim()} (se cotiza aparte).`] : [])],
@@ -170,7 +199,9 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
               valido: analisis.valido && (banco ? banco.valido : true),
               totalPaneles: analisis.totalPaneles,
               kwp: Math.round(analisis.potenciaDc) / 1000,
-              strings: d.config.mppts.map(m => m.strings),
+              strings: configs.map(c => c.mppts.map(m => m.strings)),
+              inversores: nInv,
+              trifasico: es3f,
               bateriaKwh: banco?.kwh ?? 0,
               avisos: [...analisis.avisos, ...(banco?.avisos || [])].map(a => `${a.nivel}: ${a.texto}`)
             }
@@ -313,6 +344,21 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
             </div>
           </label>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3" data-testid="arreglo-inversores">
+          <label className="text-xs text-brand-muted">Cantidad de inversores
+            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de inversores" value={nInv} disabled={cap.maxUnidades === 1}
+              onChange={e => ponerInversores(e.target.value)} />
+            <span className="block mt-0.5">{cap.maxUnidades === 1 ? 'Este modelo no se conecta en paralelo (solo Sosen o Deye).' : `Este modelo: hasta ${cap.maxUnidades} en paralelo, con un banco de baterías común.`}</span>
+          </label>
+          <label className="text-xs text-brand-text flex items-start gap-2 sm:col-span-2 mt-4">
+            <input type="checkbox" className="mt-0.5" aria-label="Trifásico" checked={es3f} disabled={!cap.trifasico && !es3f} onChange={e => ponerInversores(e.target.checked ? Math.max(3, nInv) : nInv, e.target.checked)} />
+            <span>
+              <strong>Trifásico 208/120 V</strong>: 3 inversores, uno por fase (o múltiplos de 3).
+              {trifasico && !es3f ? <span className="text-amber-700"> La cotización dice servicio trifásico.</span> : ''}
+              {!cap.trifasico ? <span className="text-brand-muted"> Este modelo no arma trifásico.</span> : ''}
+            </span>
+          </label>
+        </div>
       </div>
 
       {/* 3. Strings */}
@@ -328,19 +374,31 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
 
         {esFoc ? (
           <label className="text-xs text-brand-muted block max-w-xs">Strings de {inv.serie} paneles en paralelo
-            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de strings" value={d.config.mppts[0]?.strings.length || 0} onChange={e => ponerStringsFoc(e.target.value)} />
+            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de strings" value={configs[0]?.mppts?.[0]?.strings.length || 0} onChange={e => ponerStringsFoc(e.target.value)} />
           </label>
         ) : (
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(filasMppt, 4)}, minmax(0, 1fr))` }}>
-            {Array.from({ length: filasMppt }).map((_, i) => (
-              <div key={i} className="border border-border rounded-lg p-2">
-                <div className="text-xs font-semibold text-brand-text mb-1">MPPT {i + 1}</div>
-                {Array.from({ length: strMax }).map((__, j) => (
-                  <label key={j} className="text-[11px] text-brand-muted block">String {j + 1}
-                    <input className={INPUT} inputMode="numeric" aria-label={`MPPT ${i + 1} string ${j + 1}`} placeholder="—"
-                      value={d.config.mppts[i]?.strings[j] ?? ''} onChange={e => ponerString(i, j, e.target.value)} />
-                  </label>
-                ))}
+          <div className="space-y-3">
+            {configs.map((c, k) => (
+              <div key={k} data-testid={`inversor-${k + 1}`}>
+                {nInv > 1 && (
+                  <div className="text-xs font-bold text-brand-text mb-1">
+                    Inversor {k + 1}{es3f ? ` · fase ${['A', 'B', 'C'][k % 3]}` : ''}
+                    <span className="font-normal text-brand-muted"> · {analisis?.porInversor[k]?.totalPaneles ?? 0} paneles</span>
+                  </div>
+                )}
+                <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(filasMppt, 4)}, minmax(0, 1fr))` }}>
+                  {Array.from({ length: filasMppt }).map((_, i) => (
+                    <div key={i} className="border border-border rounded-lg p-2">
+                      <div className="text-xs font-semibold text-brand-text mb-1">MPPT {i + 1}</div>
+                      {Array.from({ length: strMax }).map((__, j) => (
+                        <label key={j} className="text-[11px] text-brand-muted block">String {j + 1}
+                          <input className={INPUT} inputMode="numeric" aria-label={`${nInv > 1 ? `Inversor ${k + 1} ` : ''}MPPT ${i + 1} string ${j + 1}`} placeholder="—"
+                            value={c.mppts?.[i]?.strings?.[j] ?? ''} onChange={e => ponerString(k, i, j, e.target.value)} />
+                        </label>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -351,7 +409,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-brand-muted border-b border-border">
-                  <th className="py-1 pr-2">{esFoc ? 'Entrada' : 'MPPT'}</th><th className="pr-2">Strings</th><th className="pr-2">Paneles</th>
+                  {nInv > 1 && <th className="py-1 pr-2">Inv.</th>}<th className="py-1 pr-2">{esFoc ? 'Entrada' : 'MPPT'}</th><th className="pr-2">Strings</th><th className="pr-2">Paneles</th>
                   <th className="pr-2" title={`A ${cond.tMin} °C`}>Voc máx (frío)</th><th className="pr-2" title={`Celda a ${cond.tCeldaMax} °C`}>Vmp mín (calor)</th>
                   <th className="pr-2">Corriente Imp</th><th className="pr-2">Isc</th><th>kWp</th>
                 </tr>
@@ -363,7 +421,8 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
                   const ambarI = !esFoc && inv.i_mppt_max && f.imp > inv.i_mppt_max;
                   const rojoI = !esFoc && inv.isc_mppt_max && f.isc > inv.isc_mppt_max;
                   return (
-                    <tr key={f.mppt} className="border-b border-border">
+                    <tr key={`${f.inversor}-${f.mppt}`} className="border-b border-border">
+                      {nInv > 1 && <td className="py-1 pr-2">{f.inversor}</td>}
                       <td className="py-1 pr-2 font-semibold">{f.mppt}</td>
                       <td className="pr-2">{f.strings.length} × {f.strings.join(' / ')}</td>
                       <td className="pr-2">{f.paneles}</td>
@@ -383,6 +442,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
         {analisis && (
           <p className="text-xs mt-2 mb-0 text-brand-text" data-testid="resumen-strings">
             <strong>{analisis.totalPaneles} paneles</strong> · {fmt(analisis.potenciaDc / 1000, 2)} kWp
+            {nInv > 1 ? ` · ${nInv} inversores = ${fmt(analisis.potenciaAc / 1000)} kW${es3f ? ' (trifásico)' : ''}` : ''}
             {analisis.relacionDcAc !== null ? ` · paneles/inversor ${fmt(analisis.relacionDcAc * 100, 0)} %` : ''}
             {totalDistinto ? <span className="text-amber-700"> · la cantidad de paneles indicada es {d.nPaneles}</span> : ''}
             {' · '}

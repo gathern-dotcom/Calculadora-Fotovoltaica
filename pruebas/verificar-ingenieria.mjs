@@ -2,26 +2,29 @@
 // Uso: npm run verificar:ingenieria
 import assert from 'assert/strict';
 import fs from 'fs';
-import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit, cambiosFrenteAKit, costoEquipos, dimensionarPreliminar } from '../lib/ingenieria.js';
+import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit, cambiosFrenteAKit, costoEquipos, dimensionarPreliminar, validarArreglo, sugerirArreglo, cantidadesPermitidas, inversorEquivalente } from '../lib/ingenieria.js';
 import { dimensionarV5 } from '../lib/motor-v5.js';
 
 // Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
 const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
 const cat = {};
-for (const f of ['005_catalogo_equipos.sql', '006_baterias_reglas_sinergy.sql']) {
+for (const f of ['005_catalogo_equipos.sql', '006_baterias_reglas_sinergy.sql', '007_precios_y_aprobacion_ingenieria.sql', '009_paralelo_trifasico.sql']) {
   const sql = leer(f);
   for (const m of sql.matchAll(/\('(panel|inversor|bateria)', '[^']+', '([^']+)', '[^']+',\s*'(\{.+?\})'/gs)) {
-    cat[m[2]] = { tipo: m[1], modelo: m[2], specs: JSON.parse(m[3]), activo: true };
+    cat[m[2]] = { tipo: m[1], modelo: m[2], specs: JSON.parse(m[3]), activo: !m[0].includes("false, 'FO") };
   }
   for (const m of sql.matchAll(/specs = specs \|\| '(\{[^']+\})'::jsonb[\s\S]*?modelo = '([^']+)'/g)) Object.assign(cat[m[2]].specs, JSON.parse(m[1]));
+  // el insert del Deye trae ", false, 'FO345')" después de las notas: queda inactivo
+  for (const m of sql.matchAll(/'([^']+)', '[^']+',\s*'\{[^']+\}',\s*'[^']+', '[^']+', false/g)) if (cat[m[1]]) cat[m[1]].activo = false;
   for (const m of sql.matchAll(/set activo = false\s+where tipo = 'bateria' and modelo in \(([^)]+)\)/g)) {
-    for (const mod of m[1].match(/'[^']+'/g)) cat[mod.slice(1, -1)].activo = false;
+    for (const mod of m[1].match(/'[^']+'/g)) if (cat[mod.slice(1, -1)]) cat[mod.slice(1, -1)].activo = false;
   }
 }
 const P585 = cat['LNVU-585N'];
 const P625 = cat['LNDT-625N'];
 const S8 = cat['SSE-HL8K-P2SA'];
 const S10 = cat['SSE-HL10K-P2SA'];
+const S12 = cat['SSE-HL12K-P2SA'];
 const S15 = cat['SSE-HL15K-P2SA'];
 const F5 = cat['FOC-5K-48'];
 const F64 = cat['FOC-6.4K-48'];
@@ -34,10 +37,11 @@ const prueba = (nombre, fn) => {
 const niveles = r => r.avisos.map(a => a.nivel);
 const cfg = (...mppts) => ({ mppts: mppts.map(strings => ({ strings })) });
 
-prueba('catálogo de las migraciones (6 paneles, 7 inversores, 9 baterías; 5 inactivas)', () => {
+prueba('catálogo de las migraciones (7 paneles, 8 inversores, 9 baterías; Deye y 5 baterías inactivos)', () => {
   const t = Object.values(cat).reduce((a, e) => ({ ...a, [e.tipo]: (a[e.tipo] || 0) + 1 }), {});
-  assert.deepEqual(t, { panel: 6, inversor: 7, bateria: 9 });
-  assert.deepEqual(Object.values(cat).filter(e => !e.activo).map(e => e.modelo).sort(), ['LC100-256', 'LC100-512', 'LC230-256', 'LC300-256', 'LC300-512-280']);
+  assert.deepEqual(t, { panel: 7, inversor: 8, bateria: 9 });
+  assert.deepEqual(Object.values(cat).filter(e => !e.activo).map(e => e.modelo).sort(), ['LC100-256', 'LC100-512', 'LC230-256', 'LC300-256', 'LC300-512-280', 'SUN-12K-SG02LP2-US-AM3']);
+  assert.deepEqual([cat['SSE-HL15K-P2SA'].specs.paralelo_max, cat['SSE-HL15K-P2SA'].specs.trifasico, cat['FOC-5K-48'].specs.paralelo_max], [6, 1, 1]);
   assert.equal(cat['LC230-512'].specs.p_recomendada_w, 5100);
   assert.equal(cat['LC300-512-314'].specs.p_recomendada_w, 7500);
 });
@@ -233,10 +237,12 @@ prueba('cada kit del Excel encuentra panel, inversor y batería en el catálogo'
     assert.ok(validarBaterias(e.inversor, e.bateria, k.baterias).valido, `Kit ${k.codigo} banco válido`);
   }
 });
-prueba('kits de 590 W usan el panel de 585 W y lo avisan', () => {
+prueba('kits de 590 W encuentran el panel de 590 W (migración 007); sin él, el de 585 W con aviso', () => {
   const e = equiposDelKit(kitsExcel.find(k => k.codigo === '06'), conMarca);
-  assert.equal(e.panel.modelo, 'LNVU-585N');
-  assert.deepEqual(e.panelAproximado, { cotizado: 590, usado: 585 });
+  assert.equal(e.panel.modelo, 'LNVU-590N');
+  assert.equal(e.panelAproximado, null);
+  const sin590 = equiposDelKit(kitsExcel.find(k => k.codigo === '06'), conMarca.filter(x => x.modelo !== 'LNVU-590N'));
+  assert.deepEqual([sin590.panel.modelo, sin590.panelAproximado], ['LNVU-585N', { cotizado: 590, usado: 585 }]);
 });
 prueba('kits aprobados (03–10) tienen una conexión de strings válida', () => {
   for (const k of kitsExcel.filter(k => Number(k.codigo) >= 3)) {
@@ -289,6 +295,7 @@ prueba('costo de equipos con la lista de precios; avisa lo que no tiene precio',
 
 // ---------- Dimensionamiento preliminar desde el consumo ----------
 const catalogo = Object.values(cat).map(e => ({ ...e, nombre: e.modelo, fuente: e.modelo === 'LNVU-590N' ? 'experiencia' : 'ficha' }));
+const conDeye = catalogo.map(e => (e.modelo === 'SUN-12K-SG02LP2-US-AM3' ? { ...e, activo: true } : e));
 const casos = JSON.parse(fs.readFileSync(new URL('./casos-excel-v5.json', import.meta.url)));
 prueba('preliminar para los 30 casos del Excel: conexión válida, paneles e inversor suficientes', () => {
   let unoSolo = 0;
@@ -296,20 +303,20 @@ prueba('preliminar para los 30 casos del Excel: conexión válida, paneles e inv
     const r = dimensionarV5(c.entrada, kitsExcel);
     const d = dimensionarPreliminar(r, catalogo, C5);
     assert.ok(d && d.panel && d.inversor && d.nPaneles > 0, `caso ${i}`);
-    const v = validarStrings(d.panel, d.inversor, d.config, C5);
+    const v = validarArreglo(d.panel, d.inversor, d.configs, C5, { trifasico: d.trifasico });
     assert.ok(v.valido, `caso ${i}: ${v.avisos.map(a => a.texto).join(' | ')}`);
     assert.equal(v.totalPaneles, d.nPaneles, `caso ${i}`);
     const necesarios = Math.ceil((r.kwpNecesario * 1000) / d.panel.specs.pmax - 1e-9);
     const alcanza = !d.notas.some(n => /no alcanza/.test(n));
     const pReq = Math.max(r.inversorMinKw * 1000, r.cargaContinua);
-    const cabeEnUno = pReq <= 15000 && necesarios * 625 <= 22500;
-    assert.equal(alcanza, cabeEnUno, `caso ${i}: requiere ${pReq} W y ${necesarios} paneles`);
+    const cabeEnSeis = pReq <= 90000 && necesarios * 625 <= 6 * 22500;
+    assert.equal(alcanza, cabeEnSeis, `caso ${i}: requiere ${pReq} W y ${necesarios} paneles`);
     if (alcanza) {
       unoSolo++;
       assert.ok(d.nPaneles >= necesarios, `caso ${i}: ${d.nPaneles} < ${necesarios}`);
-      assert.ok(d.inversor.specs.potencia_w >= Math.max(r.inversorMinKw * 1000, r.cargaContinua), `caso ${i} inversor`);
+      assert.ok(d.inversor.specs.potencia_w * d.nInversores >= pReq, `caso ${i} inversor`);
     }
-    if (d.bateria) assert.ok(validarBaterias(d.inversor, d.bateria, d.nBaterias).valido, `caso ${i} baterías`);
+    if (d.bateria) assert.ok(validarBaterias(inversorEquivalente(d.inversor, d.nInversores), d.bateria, d.nBaterias).valido, `caso ${i} baterías`);
   }
   assert.ok(unoSolo > 0);
 });
@@ -325,12 +332,75 @@ prueba('preliminar: consumo del Kit 08 da 625 W y un Sosen; uno chico da FOC con
   assert.equal(chico.nPaneles, 4, '3 paneles con strings de 2 → 4');
 });
 
-prueba('preliminar: consumo enorme → el inversor mayor y nota de varios inversores; trifásico avisa', () => {
-  const d = dimensionarPreliminar({ kwpNecesario: 40, inversorMinKw: 20, cargaContinua: 20000, bateriaNominal: 60 }, catalogo, C5, { trifasico: true });
-  assert.equal(d.inversor.modelo, 'SSE-HL15K-P2SA');
-  assert.ok(validarStrings(d.panel, d.inversor, d.config, C5).valido);
-  assert.ok(d.notas.some(n => /varios inversores/.test(n)));
-  assert.ok(d.notas.some(n => /trifásico/.test(n)));
+// ---------- Paralelo y trifásico ----------
+prueba('arreglo: 2 Sosen en paralelo válido; FOC no hace paralelo; máximo 6', () => {
+  const dos = validarArreglo(P625, S10, [cfg([10], [10]), cfg([10], [10])], C5);
+  assert.ok(dos.valido);
+  assert.equal(dos.totalPaneles, 40);
+  assert.equal(dos.potenciaAc, 20000);
+  assert.ok(dos.avisos.some(a => a.nivel === 'info' && /banco de baterías compartido/.test(a.texto)));
+  assert.equal(validarArreglo(P585, F64, [cfg([3, 3]), cfg([3, 3])], C5).valido, false);
+  assert.equal(validarArreglo(P625, S10, Array(7).fill(cfg([8])), C5).valido, false);
+});
+
+prueba('trifásico: 3 equipos (o múltiplos de 3); 2 no; FOC no', () => {
+  assert.ok(validarArreglo(P625, S10, Array(3).fill(cfg([8], [8])), C5, { trifasico: true }).valido);
+  assert.equal(validarArreglo(P625, S10, Array(2).fill(cfg([8], [8])), C5, { trifasico: true }).valido, false);
+  assert.equal(validarArreglo(P625, S10, [cfg([8], [8])], C5, { trifasico: true }).valido, false);
+  assert.equal(validarArreglo(P585, F5, Array(3).fill(cfg([2, 2])), C5, { trifasico: true }).valido, false);
+  assert.deepEqual(cantidadesPermitidas(S10, true), [3, 6]);
+  assert.deepEqual(cantidadesPermitidas(F5, false), [1]);
+});
+
+prueba('sugerirArreglo reparte parejo: 41 paneles en 2 equipos → 21 + 20', () => {
+  const s = sugerirArreglo(P625, S12, 41, 2, C5);
+  assert.ok(s.exacto);
+  const v = validarArreglo(P625, S12, s.configs, C5);
+  assert.ok(v.valido);
+  assert.deepEqual(v.porInversor.map(r => r.totalPaneles), [21, 20]);
+});
+
+prueba('preliminar con más de 36 paneles: elige el paralelo de menor potencia total (como la dimensionadora anterior)', () => {
+  const d = dimensionarPreliminar({ kwpNecesario: 25, inversorMinKw: 18, cargaContinua: 18000, bateriaNominal: 30 }, catalogo, C5);
+  assert.deepEqual([d.inversor.modelo, d.nInversores, d.nPaneles], ['SSE-HL10K-P2SA', 2, 40]);
+  assert.ok(validarArreglo(d.panel, d.inversor, d.configs, C5).valido);
+  assert.ok(d.notas.some(n => /2 inversores en paralelo/.test(n)));
+  assert.ok(validarBaterias(inversorEquivalente(d.inversor, 2), d.bateria, d.nBaterias, { potenciaW: 18000 }).avisos.every(a => a.nivel !== 'corregir'));
+});
+
+prueba('preliminar con 32 paneles cabe en un Sosen de 15 kW (no hace falta paralelo)', () => {
+  const d = dimensionarPreliminar({ kwpNecesario: 20, inversorMinKw: 0, cargaContinua: 0, bateriaNominal: 10 }, catalogo, C5);
+  assert.deepEqual([d.inversor.modelo, d.nInversores, d.nPaneles], ['SSE-HL15K-P2SA', 1, 32]);
+});
+
+prueba('preliminar trifásico: 3 equipos, uno por fase', () => {
+  const d = dimensionarPreliminar({ kwpNecesario: 15, inversorMinKw: 10, cargaContinua: 10000, bateriaNominal: 20 }, catalogo, C5, { trifasico: true });
+  assert.equal(d.nInversores % 3, 0);
+  assert.equal(d.trifasico, true);
+  assert.ok(['sosen', 'deye'].includes(d.inversor.specs.familia));
+  assert.ok(validarArreglo(d.panel, d.inversor, d.configs, C5, { trifasico: true }).valido);
+  assert.ok(d.notas.some(n => /trifásico 208\/120 V/.test(n)));
+});
+
+prueba('preliminar: más de lo que da el catálogo (6 × 15 kW) → el mayor arreglo y aviso', () => {
+  const d = dimensionarPreliminar({ kwpNecesario: 200, inversorMinKw: 120, cargaContinua: 120000, bateriaNominal: 60 }, catalogo, C5);
+  assert.deepEqual([d.inversor.modelo, d.nInversores], ['SSE-HL15K-P2SA', 6]);
+  assert.ok(d.notas.some(n => /ni el arreglo más grande/.test(n)));
+});
+
+prueba('Deye 12 kW (si se activa): 9 paneles de 625 W por string por su límite de 500 V / 425 V', () => {
+  const deye = conDeye.find(e => e.modelo === 'SUN-12K-SG02LP2-US-AM3');
+  assert.equal(rangoSerie(P625, deye, C5).max, 9);
+  assert.ok(validarArreglo(P625, deye, Array(3).fill(cfg([9], [9])), C5, { trifasico: true }).valido);
+});
+
+prueba('cambios para el asesor y costo con 2 inversores', () => {
+  const eq = { panel: { nombre: 'LUXEN 625 W', specs: P625.specs }, inversor: { nombre: 'Sosen 10 kW', marca: 'Sosen', specs: S10.specs, codigo_precio: 'FO400' }, nInversores: 2, trifasico: false,
+    configs: [cfg([10], [10]), cfg([10], [10])], nPaneles: 40, bateria: null, nBaterias: 0 };
+  const r = cambiosFrenteAKit(k08, eq);
+  assert.match(r.cambios.find(c => c.startsWith('Inversor')), /2 × Sosen 10 kW \(2 equipos en paralelo\)/);
+  assert.match(r.equipos[3], /Inv\. 1 → MPPT 1: 10 · MPPT 2: 10 \| Inv\. 2 →/);
+  assert.equal(costoEquipos(eq, [{ codigo: 'FO400', precio: 7485500, precio_iva: 7485500 }]).lineas.find(l => l.codigo === 'FO400').cantidad, 2);
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);

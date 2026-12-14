@@ -155,6 +155,41 @@ Ingeniería nunca arranca de cero:
   - Un recuadro azul dice de dónde salió la base y qué supuso.
 - **Pruebas:** con los 30 casos del Excel, la conexión siempre es válida. Cuando los requisitos caben en un inversor de 15 kW, el previo los cubre con un solo inversor; cuando no, lo avisa.
 
+## Fase 4.5 — Inversores en paralelo y trifásico (migración 009)
+
+**Reglas, según las fichas:**
+
+| Inversor | En paralelo | Trifásico 208/120 V | Fuente |
+|---|---|---|---|
+| Sosen P2 | Hasta 6 equipos iguales (90 kW), con un banco de baterías común | 3 equipos, uno por fase (o 6) | Manual SSE-HL8~15K-P2US-S, cap. 6.9 |
+| Deye SUN-12K-SG02LP2-US | Hasta 16 | Sí (120/208 V) | Ficha oficial |
+| FOC Energy | No | No | Regla Sinergy |
+
+- El Deye 12 kW queda **inactivo** en el catálogo hasta verificar su ficha con el proveedor. La del Deye 8 kW (SG05) no estaba clara y no se agregó.
+- **Catálogo:** `paralelo_max` y `trifasico` se editan en Administración.
+
+**En Ingeniería:**
+- **Cantidad de inversores** y casilla **Trifásico 208/120 V**. Si la cotización es trifásica, viene marcada.
+- Cada inversor tiene su propia conexión de strings; en trifásico aparece la fase de cada uno.
+- "Sugerir conexión" reparte los paneles parejo entre los equipos.
+- **Validación:**
+  - Máximo de equipos en paralelo.
+  - FOC no hace paralelo.
+  - Trifásico exige múltiplos de 3.
+  - Aviso si los inversores quedan muy disparejos.
+- **Banco de baterías:** es común, y se revisa contra la potencia de todos los inversores juntos.
+- **Materiales y costo:** una caja combinadora por inversor, y el costo multiplica por la cantidad de inversores.
+- **Para el asesor:** ve, por ejemplo, "3 × Inversor Sosen 8 kW (3 equipos, trifásico 208/120 V)".
+
+**Previo desde el consumo:** como la dimensionadora anterior, busca el arreglo de **menor potencia total de inversores** que cubra la potencia y acepte los paneles. A igualdad, prefiere menos equipos y equipos más pequeños. En trifásico, solo considera 3 o 6 equipos que lo permitan. Si ni 6 × 15 kW alcanza, lo avisa.
+
+**Ejemplos:**
+- 49 paneles → 2 × Sosen 12 kW.
+- Trifásico de 23,7 kWp → 3 × Sosen 8 kW.
+- 32 paneles → 1 × Sosen 15 kW (no hace falta paralelo).
+
+**Rendimiento:** las conexiones válidas por inversor se calculan una vez y se guardan en memoria. Las 46 pruebas corren en menos de 0,5 s.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.

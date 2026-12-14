@@ -71,6 +71,14 @@ prueba('techo metálico usa hanger bolt; estructura adicional queda como nota', 
   assert.ok(m.lineas.some(l => l.codigo === CODIGOS.combinadora['3-1']));
 });
 
+prueba('dos inversores: una caja por inversor (2 × "2 a 2")', () => {
+  const cfg = { mppts: [{ strings: [10] }, { strings: [10] }, { strings: [] }] };
+  const m = calcularMateriales({ panel: cat['LNDT-625N'], inversor: cat['SSE-HL10K-P2SA'], nPaneles: 40, configs: [cfg, cfg] });
+  const caja = m.lineas.find(l => l.codigo === CODIGOS.combinadora['2-2']);
+  assert.equal(caja.cantidad, 2);
+  assert.equal(m.lineas.find(l => l.codigo === CODIGOS.tierra).cantidad, 40);
+});
+
 prueba('todos los códigos de materiales existen en la lista de precios y tienen precio', () => {
   const codigos = [CODIGOS.riel, CODIGOS.empalme, CODIGOS.endClamp, CODIGOS.midClamp, CODIGOS.hangerMadera, CODIGOS.hangerMetal, CODIGOS.tierra, CODIGOS.cableRojo, CODIGOS.cableNegro, ...Object.values(CODIGOS.combinadora)];
   for (const c of codigos) assert.ok(precios.find(p => p.codigo === c && p.precio !== null), c);
