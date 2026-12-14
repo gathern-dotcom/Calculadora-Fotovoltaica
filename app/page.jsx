@@ -13,6 +13,8 @@ import { downloadCommercialCardPNG } from '../lib/generate-card';
 import CotizadorV5 from '../components/CotizadorV5';
 import PortafolioView from '../components/PortafolioView';
 import AdministracionView from '../components/AdministracionView';
+import IngenieriaMedida from '../components/IngenieriaMedida';
+import { useCatalogo } from '../lib/catalogo';
 import { usePortafolio } from '../lib/portafolio';
 import { dimensionarV5, precioOferta, equipoV5, TIPO_AISLADO } from '../lib/motor-v5';
 import {
@@ -135,6 +137,10 @@ function DimensionadorApp({ perfil, salir }) {
 
   // Proyecto abierto (null = nuevo, aún sin guardar)
   const [proyectoId, setProyectoId] = useState(null);
+  // Diseño de Ingeniería a la medida del proyecto abierto (se conserva al guardar la cotización)
+  const [diseno, setDiseno] = useState(null);
+  const [disenoGuardado, setDisenoGuardado] = useState(null);
+  const catalogo = useCatalogo(perfil?.rol === 'preventa' || perfil?.rol === 'admin');
   const [viabilityOpen, setViabilityOpen] = useState(false);
   const puedeBorrar = perfil?.rol === 'preventa' || perfil?.rol === 'admin';
 
@@ -446,6 +452,8 @@ function DimensionadorApp({ perfil, salir }) {
       ubicacion: project.ubicacion || ''
     });
     setProyectoId(project.id);
+    setDiseno(project.parametros?.ingenieria || null);
+    setDisenoGuardado(project.parametros?.ingenieria || null);
     setSaveStatus(null);
     setActiveTab('cotizador');
   };
@@ -488,6 +496,10 @@ function DimensionadorApp({ perfil, salir }) {
       const { error } = await supabase.from('proyectos').delete().eq('id', id);
       if (error) throw error;
       setProyectos(prev => prev.filter(p => p.id !== id));
+      if (id === proyectoId) {
+        setDiseno(null);
+        setDisenoGuardado(null);
+      }
       if (id === proyectoId) setProyectoId(null);
       if (id === proyectoIdLegacy) setProyectoIdLegacy(null);
     } catch (err) {
@@ -607,7 +619,7 @@ function DimensionadorApp({ perfil, salir }) {
       niu: projectMeta.niu || null,
       ubicacion: projectMeta.ubicacion || null,
       motor: 'v5',
-      parametros: { motor: 'v5', entrada: entradaSinEquipos, oferta },
+      parametros: { motor: 'v5', entrada: entradaSinEquipos, oferta, ...(disenoGuardado ? { ingenieria: disenoGuardado } : {}) },
       equipos,
       resultados: {
         motor: 'v5',
@@ -680,7 +692,22 @@ function DimensionadorApp({ perfil, salir }) {
     setCotizacion({ entrada: entradaInicial(), oferta: ofertaInicial() });
     setProjectMeta({ cliente: '', telefono: '', cedula: '', niu: '', ubicacion: '' });
     setProyectoId(null);
+    setDiseno(null);
+    setDisenoGuardado(null);
     setSaveStatus(null);
+  };
+
+  // Guarda el diseño de Ingeniería sin tocar el resto de los datos del proyecto
+  const handleGuardarDiseno = async nuevo => {
+    if (!proyectoId) throw new Error('Abra o guarde primero la cotización del proyecto.');
+    const { data: fila, error: e1 } = await supabase.from('proyectos').select('parametros').eq('id', proyectoId).single();
+    if (e1) throw e1;
+    const parametros = { ...(fila?.parametros || {}), ingenieria: nuevo };
+    const { error } = await supabase.from('proyectos').update({ parametros }).eq('id', proyectoId);
+    if (error) throw error;
+    setDiseno(nuevo);
+    setDisenoGuardado(nuevo);
+    setProyectos(prev => prev.map(p => (p.id === proyectoId ? { ...p, parametros } : p)));
   };
 
   const handleCardV5 = () => {
@@ -784,6 +811,7 @@ function DimensionadorApp({ perfil, salir }) {
               { id: 'proyectos', icono: '📁', texto: 'Proyectos y CRM', contador: proyectos.length },
               ...(esPreventa
                 ? [
+                    { id: 'ingenieria-medida', icono: '📐', texto: 'Ingeniería a la medida' },
                     { id: 'ingenieria', icono: '🛠️', texto: 'Ingeniería (método anterior)' },
                     { id: 'parametros', icono: '⚙️', texto: 'Costos e instalación' }
                   ]
@@ -832,7 +860,21 @@ function DimensionadorApp({ perfil, salir }) {
 
         {activeTab === 'portafolio' && <PortafolioView portafolio={portafolio} perfil={perfil} />}
 
-        {perfil?.rol === 'admin' && activeTab === 'administracion' && <AdministracionView portafolio={portafolio} perfil={perfil} />}
+        {perfil?.rol === 'admin' && activeTab === 'administracion' && <AdministracionView portafolio={portafolio} perfil={perfil} catalogo={catalogo} />}
+
+        {esPreventa && activeTab === 'ingenieria-medida' && (
+          <IngenieriaMedida
+            catalogo={catalogo}
+            kit={kitCotizado}
+            resultado={resultadoV5}
+            proyectoId={proyectoId}
+            cliente={projectMeta.cliente}
+            diseno={diseno}
+            setDiseno={setDiseno}
+            onGuardar={handleGuardarDiseno}
+            onIrACotizador={() => setActiveTab('cotizador')}
+          />
+        )}
 
         {esPreventa && activeTab === 'ingenieria' && (
           <DimensionadorTab

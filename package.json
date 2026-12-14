@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "verificar:motor": "node pruebas/verificar-motor-v5.mjs",
-    "verificar:factura": "node pruebas/verificar-factura.mjs"
+    "verificar:factura": "node pruebas/verificar-factura.mjs",
+    "verificar:ingenieria": "node pruebas/verificar-ingenieria.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
