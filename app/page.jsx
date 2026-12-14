@@ -140,6 +140,7 @@ function DimensionadorApp({ perfil, salir }) {
   // Diseño de Ingeniería a la medida del proyecto abierto (se conserva al guardar la cotización)
   const [diseno, setDiseno] = useState(null);
   const [disenoGuardado, setDisenoGuardado] = useState(null);
+  const [viabilidadEn, setViabilidadEn] = useState(null); // cuándo pidió el asesor la viabilidad del proyecto abierto
   const catalogo = useCatalogo(perfil?.rol === 'preventa' || perfil?.rol === 'admin');
   const [viabilityOpen, setViabilityOpen] = useState(false);
   const puedeBorrar = perfil?.rol === 'preventa' || perfil?.rol === 'admin';
@@ -453,6 +454,7 @@ function DimensionadorApp({ perfil, salir }) {
     });
     setProyectoId(project.id);
     setDiseno(project.parametros?.ingenieria || null);
+    setViabilidadEn(project.viabilidad_solicitada_en || null);
     setDisenoGuardado(project.parametros?.ingenieria || null);
     setSaveStatus(null);
     setActiveTab('cotizador');
@@ -698,6 +700,7 @@ function DimensionadorApp({ perfil, salir }) {
     setProyectoId(null);
     setDiseno(null);
     setDisenoGuardado(null);
+    setViabilidadEn(null);
     setSaveStatus(null);
   };
 
@@ -720,6 +723,7 @@ function DimensionadorApp({ perfil, salir }) {
   };
 
   const handleCardV5 = () => {
+    const aprobado = Boolean(proyectoId && disenoGuardado?.estado === 'aprobado');
     const kit = kitCotizado;
     if (!kit || !precioV5?.precioVenta) return;
     const financiado = cotizacion.oferta.formaPago === 'Financiado';
@@ -736,7 +740,7 @@ function DimensionadorApp({ perfil, salir }) {
       bateriaModelo: `Batería litio LFP de ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
       totalBateriaKwh: kit.bateria_total_kwh
     };
-    downloadCommercialCardPNG(projectMeta, {}, { kit: kitTarjeta }, {}, { precio: precioV5.precioVenta, etiquetaPrecio: etiqueta, especificacionesGenericas: true });
+    downloadCommercialCardPNG(projectMeta, {}, { kit: kitTarjeta }, {}, { precio: precioV5.precioVenta, etiquetaPrecio: etiqueta, especificacionesGenericas: true, validacion: aprobado ? 'validada' : 'preliminar' });
 
     const lines = [
       '*PROPUESTA COMERCIAL — SINERGY SOLUCIONES INTEGRALES*',
@@ -744,14 +748,20 @@ function DimensionadorApp({ perfil, salir }) {
       `👤 *Cliente:* ${projectMeta.cliente || 'Estimado cliente'}`,
       `📍 *Ubicación:* ${projectMeta.ubicacion || 'Colombia'}`,
       `☀️ *Sistema:* ${kit.nombre_completo}`,
-      `⚡ *Paneles:* ${kit.paneles} de ${kit.panel_w} W (${kit.kwp.toLocaleString('es-CO', { maximumFractionDigits: 2 })} kWp)`,
-      `🔋 *Baterías:* ${kit.baterias} × ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
-      `🔌 *Inversor:* ${kit.inversor}`,
+      ...(aprobado && Array.isArray(disenoGuardado.equipos)
+        ? disenoGuardado.equipos.filter(e => !e.startsWith('Conexión')).map(e => `🔧 ${e}`)
+        : [
+            `⚡ *Paneles:* ${kit.paneles} de ${kit.panel_w} W (${kit.kwp.toLocaleString('es-CO', { maximumFractionDigits: 2 })} kWp)`,
+            `🔋 *Baterías:* ${kit.baterias} × ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
+            `🔌 *Inversor:* ${kit.inversor}`
+          ]),
       `📈 *Generación estimada:* ${Math.round(kit.generacion_mes).toLocaleString('es-CO')} kWh/mes (referencia, no garantía)`,
       '',
       `💰 *${financiado ? 'Precio financiado' : 'Precio de contado'} (llave en mano):* $${Number(precioV5.precioVenta).toLocaleString('es-CO')} COP`,
       '',
-      '_Propuesta preliminar sujeta a visita técnica. Sinergy Soluciones Integrales._'
+      aprobado
+        ? `_✓ Diseño validado por Ingeniería Sinergy (${disenoGuardado.aprobacion?.por || 'Ingeniería'})._`
+        : '_Propuesta preliminar sujeta a visita técnica y validación de Ingeniería. Sinergy Soluciones Integrales._'
     ];
     const texto = encodeURIComponent(lines.join('\n'));
     const phone = projectMeta.telefono ? projectMeta.telefono.replace(/\D/g, '') : '';
@@ -804,7 +814,10 @@ function DimensionadorApp({ perfil, salir }) {
         isOpen={viabilityOpen}
         onClose={() => setViabilityOpen(false)}
         onEnsureSaved={enIngenieria ? handleSaveCloud : handleSaveV5}
-        onSent={fetchProyectos}
+        onSent={() => {
+          if (!enIngenieria) setViabilidadEn(new Date().toISOString());
+          fetchProyectos();
+        }}
         projectData={{ cliente: projectMeta.cliente, ubicacion: projectMeta.ubicacion, ...datosViabilidad }}
       />
 
@@ -865,6 +878,7 @@ function DimensionadorApp({ perfil, salir }) {
             onReset={handleResetV5}
             saveStatus={saveStatus}
             ingenieria={proyectoId ? disenoGuardado : null}
+            viabilidadEn={proyectoId ? viabilidadEn : null}
           />
         )}
 
@@ -883,6 +897,11 @@ function DimensionadorApp({ perfil, salir }) {
             setDiseno={setDiseno}
             onGuardar={handleGuardarDiseno}
             onIrACotizador={() => setActiveTab('cotizador')}
+            proyectos={proyectos}
+            onAbrirProyecto={p => {
+              cargarProyectoV5(p);
+              setActiveTab('ingenieria-medida');
+            }}
           />
         )}
 

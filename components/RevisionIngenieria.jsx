@@ -10,8 +10,21 @@ const ESTADOS = {
   revisar: { texto: 'Ingeniería debe revisar de nuevo', clase: 'bg-amber-100 text-amber-900', borde: 'border-amber-300' }
 };
 
-export default function RevisionIngenieria({ ingenieria, kitActual }) {
-  if (!ingenieria) return null;
+export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn }) {
+  if (!ingenieria) {
+    if (!viabilidadEn) return null;
+    return (
+      <section className="card border-2 border-gray-300" data-testid="revision-ingenieria">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="section-title m-0">📐 Revisión de Ingeniería</h2>
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">Pendiente de validación</span>
+        </div>
+        <p className="text-sm text-brand-text mt-2 mb-0">
+          Viabilidad solicitada: {fecha(viabilidadEn)} · Ingeniería revisará el dimensionamiento previo; mientras tanto la propuesta es preliminar y el proyecto no se puede marcar como ganado.
+        </p>
+      </section>
+    );
+  }
   const ing = ingenieria;
   const e = ESTADOS[ing.estado] || ESTADOS.borrador;
   const cambioDeKit = ing.estado === 'aprobado' && ing.kitCodigo !== undefined && (kitActual?.codigo || null) !== (ing.kitCodigo || null);

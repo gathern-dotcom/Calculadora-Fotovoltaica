@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cambiosFrenteAKit, costoEquipos, rangoSerie, sugerirBaterias, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
 import { equiposDelKit } from '../lib/catalogo';
+import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
 
 const INPUT = 'w-full border border-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-brand-blue bg-[#FFFDE7]';
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: d }));
@@ -48,7 +49,7 @@ function disenoDesdeKit(kit, equipos, condiciones, resultado) {
 // Energía y potencia continua que pide la cotización (para revisar el banco)
 const requerido = resultado => ({ energiaKwh: resultado?.bateriaNominal || 0, potenciaW: resultado?.cargaContinua || 0 });
 
-export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador }) {
+export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador, proyectos = [], onAbrirProyecto }) {
   const { equipos, precios = [], condiciones, cargando, error } = catalogo;
   const [estado, setEstado] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -72,12 +73,23 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
   const eqDiseno = d ? { panel, inversor, bateria, nPaneles: num(d.nPaneles), nBaterias: bateria ? num(d.nBaterias) : 0, config: d.config } : null;
   const cambiosInfo = eqDiseno && panel && inversor ? cambiosFrenteAKit(kit, eqDiseno) : { cambios: [], equipos: [] };
   const costos = eqDiseno ? costoEquipos(eqDiseno, precios) : null;
+  const pm = { ...PARAMETROS_MATERIALES, ...(d?.materiales || {}) };
+  const mats = eqDiseno && panel && inversor ? calcularMateriales({ panel, inversor, nPaneles: d.nPaneles, config: d.config, parametros: { ...pm, panelesPorFila: num(pm.panelesPorFila), espaciadoAnclajeMm: num(pm.espaciadoAnclajeMm), cablePorPanelM: num(pm.cablePorPanelM) } }) : null;
+  const costoMats = mats ? costearLineas(mats.lineas, precios) : null;
+  // Lo que ve el asesor: equipos + estructura (sin precios)
+  const resumenEstructura = mats
+    ? `Estructura: ${mats.filas.length} fila(s) (${mats.filas.join(' + ')} paneles), anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
+    : null;
+  const pendientes = proyectos
+    .filter(p => p.motor === 'v5' && p.viabilidad_solicitada_en && p.parametros?.ingenieria?.estado !== 'aprobado')
+    .sort((a, b) => String(a.viabilidad_solicitada_en).localeCompare(String(b.viabilidad_solicitada_en)));
 
   if (cargando && !equipos.length) return <div className={`${CARD} text-sm text-brand-muted`}>Cargando catálogo de equipos…</div>;
   if (error) return <div className={`${CARD} text-sm text-brand-danger`}>{error}</div>;
   if (!d) return null;
 
   const cambiar = (campo, valor) => setDiseno(x => ({ ...x, [campo]: valor }));
+  const cambiarMat = (campo, valor) => setDiseno(x => ({ ...x, materiales: { ...PARAMETROS_MATERIALES, ...(x.materiales || {}), [campo]: valor } }));
   const sugerir = (n = d.nPaneles) => {
     if (!panel || !inversor) return;
     const s = sugerirStrings(panel, inversor, num(n), cond);
@@ -123,8 +135,9 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
         ...base,
         estado: estadoNuevo,
         kitCodigo: kit?.codigo || null,
-        cambios: cambiosInfo.cambios,
-        equipos: cambiosInfo.equipos,
+        cambios: [...cambiosInfo.cambios, ...(pm.estructuraAdicional?.trim() ? [`Requiere construir estructura: ${pm.estructuraAdicional.trim()} (se cotiza aparte).`] : [])],
+        equipos: [...cambiosInfo.equipos, ...(resumenEstructura ? [resumenEstructura] : [])],
+        materiales: mats ? { parametros: pm, lineas: mats.lineas, filas: mats.filas } : null,
         notas: (d.notas || '').trim(),
         resumen: analisis
           ? {
@@ -161,6 +174,30 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
 
   return (
     <div className="space-y-4">
+      <details className={CARD} open={pendientes.length > 0 && !proyectoId} data-testid="bandeja-ingenieria">
+        <summary className="cursor-pointer text-sm font-bold text-brand-text">
+          📥 Bandeja de Ingeniería: {pendientes.length ? `${pendientes.length} proyecto(s) por validar` : 'sin proyectos pendientes'}
+        </summary>
+        {pendientes.length > 0 && (
+          <div className="overflow-x-auto mt-2">
+            <table className="w-full text-xs">
+              <thead><tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Cliente</th><th className="pr-2">Kit</th><th className="pr-2">Viabilidad pedida</th><th className="pr-2">Estado</th><th></th></tr></thead>
+              <tbody>
+                {pendientes.map(p => (
+                  <tr key={p.id} className={`border-b border-border ${p.id === proyectoId ? 'bg-blue-50' : ''}`}>
+                    <td className="py-1 pr-2 font-semibold">{p.cliente || 'Sin nombre'}</td>
+                    <td className="pr-2">{p.kit_codigo ? `Kit ${p.kit_codigo}` : 'A la medida'}</td>
+                    <td className="pr-2">{fecha(p.viabilidad_solicitada_en)}</td>
+                    <td className="pr-2">{ESTADOS_ING[p.parametros?.ingenieria?.estado]?.texto || 'Sin revisar'}</td>
+                    <td>{p.id === proyectoId ? <span className="text-brand-muted">abierto</span> : <button type="button" className="text-brand-blue underline" onClick={() => onAbrirProyecto?.(p)}>Abrir</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </details>
+
       <div className={CARD}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -368,10 +405,53 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
         </label>
       </div>
 
-      {/* 6. Costos (solo Preventa/Admin) */}
+      {/* 6. Estructura y materiales */}
+      {mats && (
+        <div className={CARD} data-testid="materiales-ingenieria">
+          <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">6. Estructura, cable y caja combinadora (previo)</h3>
+          <p className="text-xs text-brand-muted mt-0 mb-2">Cálculo preliminar con las reglas de Sinergy; ajústelo con la visita de campo.</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <label className="text-xs text-brand-muted">Techo
+              <select className={INPUT} aria-label="Tipo de techo" value={pm.techo} onChange={e => cambiarMat('techo', e.target.value)}>
+                <option value="madera">Vigas de madera (hanger wood)</option>
+                <option value="metal">Estructura metálica (hanger bolt)</option>
+              </select>
+            </label>
+            <label className="text-xs text-brand-muted">Paneles por fila (máx.)
+              <input className={INPUT} inputMode="numeric" aria-label="Paneles por fila" value={pm.panelesPorFila} onChange={e => cambiarMat('panelesPorFila', e.target.value)} />
+            </label>
+            <label className="text-xs text-brand-muted">Distancia entre hangers (mm)
+              <input className={INPUT} inputMode="numeric" value={pm.espaciadoAnclajeMm} onChange={e => cambiarMat('espaciadoAnclajeMm', e.target.value)} />
+            </label>
+            <label className="text-xs text-brand-muted">Cable por panel (m)
+              <input className={INPUT} inputMode="decimal" value={pm.cablePorPanelM} onChange={e => cambiarMat('cablePorPanelM', e.target.value)} />
+            </label>
+            <label className="text-xs text-brand-muted col-span-2 sm:col-span-4">¿Requiere construir estructura? (déjelo vacío si no)
+              <input className={INPUT} aria-label="Estructura adicional" value={pm.estructuraAdicional || ''} placeholder="Ej. pérgola metálica de 6 × 4 m en el patio" onChange={e => cambiarMat('estructuraAdicional', e.target.value)} />
+            </label>
+          </div>
+          <div className="overflow-x-auto mt-3">
+            <table className="w-full text-xs">
+              <thead><tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Material</th><th className="pr-2">Código</th><th className="pr-2">Cant.</th><th className="pr-2 text-right">Unitario</th><th className="pr-2 text-right">Total sin IVA</th><th className="text-right">Total con IVA</th></tr></thead>
+              <tbody>
+                {costoMats.lineas.map((l, i) => (
+                  <tr key={i} className="border-b border-border">
+                    <td className="py-1 pr-2">{l.concepto}</td><td className="pr-2">{l.codigo}</td><td className="pr-2">{l.cantidad} {l.unidad}</td>
+                    <td className="pr-2 text-right">{pesos(l.unitario)}</td><td className="pr-2 text-right">{pesos(l.total)}</td><td className="text-right">{pesos(l.totalIva ?? l.total)}</td>
+                  </tr>
+                ))}
+                <tr className="font-semibold"><td className="py-1" colSpan={4}>Total materiales</td><td className="pr-2 text-right">{pesos(costoMats.total)}</td><td className="text-right">{pesos(costoMats.totalIva)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul className="text-xs text-brand-muted m-0 mt-2 pl-4">{mats.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        </div>
+      )}
+
+      {/* 7. Costos (solo Preventa/Admin) */}
       {costos && (
         <div className={CARD} data-testid="costos-ingenieria">
-          <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">6. Costo de equipos principales</h3>
+          <h3 className="text-sm font-bold text-brand-text mt-0 mb-1">7. Costo de equipos principales</h3>
           <p className="text-xs text-brand-muted mt-0 mb-2">Precios de compra de la lista del proveedor (Administración). Solo los ven Preventa y Admin; no se guardan en el proyecto.</p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -386,11 +466,14 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
                   </tr>
                 ))}
                 <tr className="font-semibold"><td className="py-1" colSpan={4}>Total equipos principales</td><td className="pr-2 text-right">{pesos(costos.total)}</td><td className="text-right">{pesos(costos.totalIva)}</td></tr>
+                {costoMats && (
+                  <tr className="font-bold text-brand-text border-t-2 border-border" data-testid="total-proyecto"><td className="py-1" colSpan={4}>Total equipos + materiales</td><td className="pr-2 text-right">{pesos(costos.total + costoMats.total)}</td><td className="text-right">{pesos(costos.totalIva + costoMats.totalIva)}</td></tr>
+                )}
               </tbody>
             </table>
           </div>
           {costos.sinPrecio.length > 0 && <p className="text-xs text-amber-700 mt-2 mb-0">Sin precio en la lista: {costos.sinPrecio.join(', ')}. Vincúlelo en Administración.</p>}
-          {kit?.precio_contado ? <p className="text-xs text-brand-muted mt-2 mb-0">Precio de venta del Kit {kit.codigo} (contado, con instalación): {pesos(kit.precio_contado)}. Estructura, cableado, protecciones e instalación: próxima etapa.</p> : null}
+          {kit?.precio_contado ? <p className="text-xs text-brand-muted mt-2 mb-0">Precio de venta del Kit {kit.codigo} (contado, con instalación): {pesos(kit.precio_contado)}. Faltan protecciones (breakers, DPS) y mano de obra.</p> : null}
         </div>
       )}
 
