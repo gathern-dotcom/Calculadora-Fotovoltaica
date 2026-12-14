@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { cambiosFrenteAKit, costoEquipos, rangoSerie, sugerirBaterias, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
+import { cambiosFrenteAKit, costoEquipos, dimensionarPreliminar, rangoSerie, sugerirBaterias, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
 import { equiposDelKit } from '../lib/catalogo';
 import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
 
@@ -23,7 +23,32 @@ export const ESTADOS_ING = {
 const TITULO = { corregir: 'Corregir', confirmar: 'Confirmar', info: 'Para tener en cuenta' };
 
 // Diseño inicial a partir del kit cotizado
-function disenoDesdeKit(kit, equipos, condiciones, resultado) {
+// Sin kit (a la medida) o a pedido: dimensionamiento preliminar desde el consumo, como la dimensionadora anterior
+function disenoDesdeConsumo(equipos, condiciones, resultado, trifasico) {
+  const cond = { tMin: condiciones.tMin, tCeldaMax: condiciones.tCeldaMax };
+  const p = dimensionarPreliminar(resultado, equipos, cond, { trifasico });
+  if (!p) return null;
+  return {
+    sitio: '',
+    tMin: cond.tMin,
+    tCeldaMax: cond.tCeldaMax,
+    panel: p.panel.modelo,
+    inversor: p.inversor.modelo,
+    nPaneles: p.nPaneles,
+    config: p.config,
+    bateria: p.bateria?.modelo || '',
+    nBaterias: p.nBaterias,
+    origen: 'consumo',
+    notasPrevio: p.notas
+  };
+}
+
+function disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico) {
+  if (!kit) return disenoDesdeConsumo(equipos, condiciones, resultado, trifasico) || disenoDesdeKitBase(null, equipos, condiciones, resultado);
+  return { ...disenoDesdeKitBase(kit, equipos, condiciones, resultado), origen: 'kit', notasPrevio: [`Base: Kit ${kit.codigo} de la cotización (${kit.paneles} × ${kit.panel_w} W, ${kit.inversor}, ${kit.baterias} × ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh).`] };
+}
+
+function disenoDesdeKitBase(kit, equipos, condiciones, resultado) {
   const base = equiposDelKit(kit, equipos);
   const cond = { tMin: condiciones.tMin, tCeldaMax: condiciones.tCeldaMax };
   const panel = base.panel || equipos.filter(e => e.tipo === 'panel' && e.activo).sort((a, b) => b.specs.pmax - a.specs.pmax)[0];
@@ -49,13 +74,14 @@ function disenoDesdeKit(kit, equipos, condiciones, resultado) {
 // Energía y potencia continua que pide la cotización (para revisar el banco)
 const requerido = resultado => ({ energiaKwh: resultado?.bateriaNominal || 0, potenciaW: resultado?.cargaContinua || 0 });
 
-export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador, proyectos = [], onAbrirProyecto }) {
+export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador, proyectos = [], onAbrirProyecto }) {
+  const trifasico = entrada?.servicio === 'Trifásico';
   const { equipos, precios = [], condiciones, cargando, error } = catalogo;
   const [estado, setEstado] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones, resultado));
+    if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico));
   }, [diseno, equipos, kit, condiciones, setDiseno]);
 
   const porModelo = useMemo(() => Object.fromEntries(equipos.map(e => [`${e.tipo}:${e.modelo}`, e])), [equipos]);
@@ -214,8 +240,16 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
             </p>
           </div>
           <div className="flex gap-2">
-            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" onClick={() => { setDiseno(x => ({ ...disenoDesdeKit(kit, equipos, condiciones, resultado), estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version })); setEstado(null); }}>
-              ↺ Partir de la cotización
+            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" disabled={!kit} title={kit ? '' : 'La cotización no tiene kit'} onClick={() => { setDiseno(x => ({ ...disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico), sitio: x?.sitio || '', notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version })); setEstado(null); }}>
+              ↺ Partir del kit cotizado
+            </button>
+            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg bg-brand-blue text-white" onClick={() => {
+              const nuevo = disenoDesdeConsumo(equipos, condiciones, resultado, trifasico);
+              if (!nuevo) return setEstado({ tipo: 'danger', mensaje: 'No hay paneles o inversores activos en el catálogo.' });
+              setDiseno(x => ({ ...nuevo, sitio: x?.sitio || '', tMin: x?.tMin ?? nuevo.tMin, tCeldaMax: x?.tCeldaMax ?? nuevo.tCeldaMax, notas: x?.notas, materiales: x?.materiales, estado: x?.estado, aprobacion: x?.aprobacion, historial: x?.historial, version: x?.version }));
+              setEstado(null);
+            }}>
+              ⚙ Dimensionar desde el consumo
             </button>
             {!proyectoId && onIrACotizador && (
               <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-muted" onClick={onIrACotizador}>Ir al cotizador</button>
@@ -223,6 +257,14 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
           </div>
         </div>
       </div>
+
+      {Array.isArray(d.notasPrevio) && d.notasPrevio.length > 0 && (
+        <div className="border border-blue-200 bg-blue-50 rounded-xl px-4 py-3 text-xs text-brand-text" data-testid="base-previo">
+          <strong>{d.origen === 'consumo' ? '⚙ Dimensionamiento preliminar desde el consumo' : '↺ Dimensionamiento preliminar desde el kit'}</strong>
+          <span className="text-brand-muted"> · es una base para ajustar y aprobar</span>
+          <ul className="m-0 mt-1 pl-4">{d.notasPrevio.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        </div>
+      )}
 
       {/* 1. Sitio */}
       <div className={CARD}>
