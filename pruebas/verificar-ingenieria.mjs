@@ -2,7 +2,7 @@
 // Uso: npm run verificar:ingenieria
 import assert from 'assert/strict';
 import fs from 'fs';
-import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones } from '../lib/ingenieria.js';
+import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit } from '../lib/ingenieria.js';
 
 // Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
 const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
@@ -218,6 +218,31 @@ prueba('sugerir 48 V: máx(energía, potencia), menos baterías y menos sobrante
   const p = sugerirBaterias(S15, soloActivas, { energiaKwh: 10, potenciaW: 14000 });
   assert.deepEqual([p.bateria.modelo, p.cantidad], ['LC300-512-314', 2]);
   assert.ok(!activas.filter(b => !b.activo).some(b => b.modelo === s.bateria.modelo));
+});
+
+// ---------- Los 10 kits del Excel v5 contra el catálogo ----------
+const kitsExcel = JSON.parse(fs.readFileSync(new URL('./kits-excel-v5.json', import.meta.url)));
+const conMarca = Object.values(cat).map(e => ({ ...e, marca: e.modelo.startsWith('FOC') ? 'FOC Energy' : e.modelo.startsWith('SSE') ? 'Sosen' : e.modelo.startsWith('L') && e.tipo === 'panel' ? 'LUXEN' : 'LC' }));
+prueba('cada kit del Excel encuentra panel, inversor y batería en el catálogo', () => {
+  for (const k of kitsExcel) {
+    const e = equiposDelKit(k, conMarca);
+    assert.ok(e.panel && e.inversor && e.bateria, `Kit ${k.codigo}`);
+    assert.equal(e.inversor.specs.potencia_w, Math.round(k.inversor_kw * 1000), `Kit ${k.codigo} inversor`);
+    assert.ok(Math.abs(e.bateria.specs.kwh_util - k.kwh_bateria) < 0.5, `Kit ${k.codigo} batería ${e.bateria.modelo}`);
+    assert.ok(validarBaterias(e.inversor, e.bateria, k.baterias).valido, `Kit ${k.codigo} banco válido`);
+  }
+});
+prueba('kits de 590 W usan el panel de 585 W y lo avisan', () => {
+  const e = equiposDelKit(kitsExcel.find(k => k.codigo === '06'), conMarca);
+  assert.equal(e.panel.modelo, 'LNVU-585N');
+  assert.deepEqual(e.panelAproximado, { cotizado: 590, usado: 585 });
+});
+prueba('kits aprobados (03–10) tienen una conexión de strings válida', () => {
+  for (const k of kitsExcel.filter(k => Number(k.codigo) >= 3)) {
+    const e = equiposDelKit(k, conMarca);
+    const s = sugerirStrings(e.panel, e.inversor, k.paneles, C5);
+    assert.ok(s && s.exacto && s.resultado.valido, `Kit ${k.codigo}`);
+  }
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);

@@ -32,6 +32,7 @@ function disenoDesdeKit(kit, equipos, condiciones, resultado) {
     inversor: inversor?.modelo || '',
     nPaneles,
     config: sug ? sug.config : { mppts: [{ strings: [] }] },
+    panelAproximado: base.panelAproximado || null,
     bateria: base.bateria?.modelo || sugBat?.bateria.modelo || '',
     nBaterias: base.bateria ? base.nBaterias || 0 : sugBat?.cantidad || 0
   };
@@ -130,7 +131,10 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
   };
 
   const de = t => equipos.filter(e => e.tipo === t && (e.activo || e.modelo === d[t === 'panel' ? 'panel' : t === 'inversor' ? 'inversor' : 'bateria']));
-  const avisos = [...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
+  const avisoPanel = d.panelAproximado && panel && panel.specs.pmax === d.panelAproximado.usado
+    ? [{ nivel: 'confirmar', texto: `La cotización usa paneles de ${d.panelAproximado.cotizado} W y no hay ficha de ese panel: se calcula con el de ${d.panelAproximado.usado} W. Agregue la ficha en Administración o confirme que los voltajes son iguales.` }]
+    : [];
+  const avisos = [...avisoPanel, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
   const grupos = ['corregir', 'confirmar', 'info'].map(n => ({ n, items: avisos.filter(a => a.nivel === n) })).filter(g => g.items.length);
   const filasMppt = esFoc ? 1 : inv.mppts || 1;
   const strMax = esFoc ? 0 : inv.strings_por_mppt || 1;
