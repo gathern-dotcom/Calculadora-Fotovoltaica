@@ -190,6 +190,17 @@ Ingeniería nunca arranca de cero:
 
 **Rendimiento:** las conexiones válidas por inversor se calculan una vez y se guardan en memoria. Las 46 pruebas corren en menos de 0,5 s.
 
+## Fase 4.6 — Sosen 15 kW según la placa del equipo (migración 010)
+
+Placa del SSE-HL15K-P2SA-S instalado (lote oct-2025, RETIE/UL1741):
+- **Coincide con el catálogo:** 26 A y 39 A por MPPT.
+- **Se actualiza:**
+  - Rango operativo FV **120–520 V** (antes 480).
+  - Corriente de batería **275 A** (antes 250).
+- **Sirve para trifásico:** trabaja a **120/240 V y 208 V**.
+- **Decisión de Sinergy:** el voltaje máximo de diseño **se mantiene en 525 V** (manual), aunque la placa dice 550 V, para dejar margen de seguridad. Con el panel de 585 W siguen siendo **máximo 9 por string**.
+- Solo cambia el de 15 kW. Los demás P2SA quedan igual hasta ver sus placas.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.
