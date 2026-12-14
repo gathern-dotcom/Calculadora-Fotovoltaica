@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { rangoSerie, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
+import { rangoSerie, sugerirBaterias, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
 import { equiposDelKit } from '../lib/catalogo';
 
 const INPUT = 'w-full border border-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-brand-blue bg-[#FFFDE7]';
@@ -15,13 +15,15 @@ const CARD = 'bg-white border border-border rounded-xl p-4 sm:p-5';
 const TITULO = { corregir: 'Corregir', confirmar: 'Confirmar', info: 'Para tener en cuenta' };
 
 // Diseño inicial a partir del kit cotizado
-function disenoDesdeKit(kit, equipos, condiciones) {
+function disenoDesdeKit(kit, equipos, condiciones, resultado) {
   const base = equiposDelKit(kit, equipos);
   const cond = { tMin: condiciones.tMin, tCeldaMax: condiciones.tCeldaMax };
   const panel = base.panel || equipos.filter(e => e.tipo === 'panel' && e.activo).sort((a, b) => b.specs.pmax - a.specs.pmax)[0];
   const inversor = base.inversor || equipos.find(e => e.tipo === 'inversor' && e.activo);
   const nPaneles = base.nPaneles || 10;
   const sug = panel && inversor ? sugerirStrings(panel, inversor, nPaneles, cond) : null;
+  // Sin kit (o sin batería equivalente), el banco sale de las reglas de la dimensionadora anterior
+  const sugBat = !base.bateria && inversor ? sugerirBaterias(inversor, equipos.filter(e => e.tipo === 'bateria'), requerido(resultado)) : null;
   return {
     sitio: '',
     tMin: cond.tMin,
@@ -30,10 +32,13 @@ function disenoDesdeKit(kit, equipos, condiciones) {
     inversor: inversor?.modelo || '',
     nPaneles,
     config: sug ? sug.config : { mppts: [{ strings: [] }] },
-    bateria: base.bateria?.modelo || '',
-    nBaterias: base.nBaterias || 0
+    bateria: base.bateria?.modelo || sugBat?.bateria.modelo || '',
+    nBaterias: base.bateria ? base.nBaterias || 0 : sugBat?.cantidad || 0
   };
 }
+
+// Energía y potencia continua que pide la cotización (para revisar el banco)
+const requerido = resultado => ({ energiaKwh: resultado?.bateriaNominal || 0, potenciaW: resultado?.cargaContinua || 0 });
 
 export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador }) {
   const { equipos, condiciones, cargando, error } = catalogo;
@@ -41,7 +46,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones));
+    if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones, resultado));
   }, [diseno, equipos, kit, condiciones, setDiseno]);
 
   const porModelo = useMemo(() => Object.fromEntries(equipos.map(e => [`${e.tipo}:${e.modelo}`, e])), [equipos]);
@@ -55,7 +60,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
 
   const analisis = useMemo(() => (panel && inversor && d ? validarStrings(panel, inversor, d.config, cond) : null), [panel, inversor, d, cond.tMin, cond.tCeldaMax]); // eslint-disable-line react-hooks/exhaustive-deps
   const rango = panel && inversor ? rangoSerie(panel, inversor, cond) : null;
-  const banco = inversor && bateria ? validarBaterias(inversor, bateria, d.nBaterias, resultado?.bateriaNominal || null) : null;
+  const banco = inversor && bateria && d ? validarBaterias(inversor, bateria, d.nBaterias, requerido(resultado)) : null;
 
   if (cargando && !equipos.length) return <div className={`${CARD} text-sm text-brand-muted`}>Cargando catálogo de equipos…</div>;
   if (error) return <div className={`${CARD} text-sm text-brand-danger`}>{error}</div>;
@@ -71,6 +76,12 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
     }
     setDiseno(x => ({ ...x, config: s.config, nPaneles: s.paneles }));
     setEstado(s.exacto ? null : { tipo: 'warning', mensaje: `Con ${n} paneles no hay conexión válida: se propone ${s.paneles}.` });
+  };
+  const sugerirBanco = () => {
+    const s = inversor ? sugerirBaterias(inversor, equipos.filter(e => e.tipo === 'bateria'), requerido(resultado)) : null;
+    if (!s) return setEstado({ tipo: 'danger', mensaje: `No hay baterías activas de ${inv.v_bateria} V en el catálogo.` });
+    setDiseno(x => ({ ...x, bateria: s.bateria.modelo, nBaterias: s.cantidad }));
+    setEstado(null);
   };
   const cambiarEquipo = (campo, modelo) => {
     setDiseno(x => ({ ...x, [campo]: modelo }));
@@ -137,7 +148,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
             </p>
           </div>
           <div className="flex gap-2">
-            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" onClick={() => { setDiseno(disenoDesdeKit(kit, equipos, condiciones)); setEstado(null); }}>
+            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" onClick={() => { setDiseno(disenoDesdeKit(kit, equipos, condiciones, resultado)); setEstado(null); }}>
               ↺ Partir de la cotización
             </button>
             {!proyectoId && onIrACotizador && (
@@ -283,13 +294,22 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId,
             </select>
           </label>
           <label className="text-xs text-brand-muted">Cantidad
-            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de baterías" value={d.nBaterias} onChange={e => cambiar('nBaterias', e.target.value)} />
+            <div className="flex gap-2">
+              <input className={INPUT} inputMode="numeric" aria-label="Cantidad de baterías" value={d.nBaterias} onChange={e => cambiar('nBaterias', e.target.value)} />
+              <button type="button" className="text-xs font-semibold px-3 rounded-lg bg-brand-blue text-white whitespace-nowrap" onClick={sugerirBanco}>Sugerir baterías</button>
+            </div>
           </label>
         </div>
+        <p className="text-xs text-brand-muted mt-1 mb-0">
+          Reglas Sinergy: en 24 V siempre 2 baterías de 12,8 V en serie; en 48 V baterías de 51,2 V (5,1 kW recomendados la de 11 kWh, 7,5 kW la de 16 kWh).
+        </p>
         {banco && (
-          <p className="text-xs mt-2 mb-0 text-brand-text">
-            <strong>{fmt(banco.kwh, 2)} kWh útiles</strong> · entregan hasta {banco.iDescarga} A{banco.iInversor ? ` (el inversor pide hasta ${banco.iInversor} A)` : ''}
+          <p className="text-xs mt-2 mb-0 text-brand-text" data-testid="resumen-baterias">
+            {banco.serie > 1 ? `${banco.cantidad} baterías = ${banco.grupos} grupo(s) de ${banco.serie} en serie · ` : ''}
+            <strong>{fmt(banco.kwh, 2)} kWh útiles</strong>
+            {banco.pBanco ? ` · ${fmt(banco.pBanco / 1000)} kW recomendados` : banco.iDescarga ? ` · entregan hasta ${banco.iDescarga} A${banco.iInversor ? ` (el inversor pide hasta ${banco.iInversor} A)` : ''}` : ''}
             {resultado?.bateriaNominal ? ` · la cotización pide ${fmt(resultado.bateriaNominal, 2)} kWh` : ''}
+            {resultado?.cargaContinua ? ` y ${fmt(resultado.cargaContinua / 1000)} kW continuos` : ''}
           </p>
         )}
       </div>

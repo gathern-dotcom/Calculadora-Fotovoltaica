@@ -2,13 +2,20 @@
 // Uso: npm run verificar:ingenieria
 import assert from 'assert/strict';
 import fs from 'fs';
-import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, panelEnCondiciones } from '../lib/ingenieria.js';
+import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones } from '../lib/ingenieria.js';
 
-// Lee el catálogo directamente del SQL para probar con los mismos datos que van a producción
-const sql = fs.readFileSync(new URL('../supabase/migrations/005_catalogo_equipos.sql', import.meta.url), 'utf8');
+// Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
+const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
 const cat = {};
-for (const m of sql.matchAll(/\('(panel|inversor|bateria)', '[^']+', '([^']+)', '[^']+',\s*'(\{.+?\})'/gs)) {
-  cat[m[2]] = { tipo: m[1], modelo: m[2], specs: JSON.parse(m[3]) };
+for (const f of ['005_catalogo_equipos.sql', '006_baterias_reglas_sinergy.sql']) {
+  const sql = leer(f);
+  for (const m of sql.matchAll(/\('(panel|inversor|bateria)', '[^']+', '([^']+)', '[^']+',\s*'(\{.+?\})'/gs)) {
+    cat[m[2]] = { tipo: m[1], modelo: m[2], specs: JSON.parse(m[3]), activo: true };
+  }
+  for (const m of sql.matchAll(/specs = specs \|\| '(\{[^']+\})'::jsonb[\s\S]*?modelo = '([^']+)'/g)) Object.assign(cat[m[2]].specs, JSON.parse(m[1]));
+  for (const m of sql.matchAll(/set activo = false\s+where tipo = 'bateria' and modelo in \(([^)]+)\)/g)) {
+    for (const mod of m[1].match(/'[^']+'/g)) cat[mod.slice(1, -1)].activo = false;
+  }
 }
 const P585 = cat['LNVU-585N'];
 const P625 = cat['LNDT-625N'];
@@ -26,9 +33,12 @@ const prueba = (nombre, fn) => {
 const niveles = r => r.avisos.map(a => a.nivel);
 const cfg = (...mppts) => ({ mppts: mppts.map(strings => ({ strings })) });
 
-prueba('catálogo leído de la migración (6 paneles, 7 inversores, 7 baterías)', () => {
+prueba('catálogo de las migraciones (6 paneles, 7 inversores, 9 baterías; 5 inactivas)', () => {
   const t = Object.values(cat).reduce((a, e) => ({ ...a, [e.tipo]: (a[e.tipo] || 0) + 1 }), {});
-  assert.deepEqual(t, { panel: 6, inversor: 7, bateria: 7 });
+  assert.deepEqual(t, { panel: 6, inversor: 7, bateria: 9 });
+  assert.deepEqual(Object.values(cat).filter(e => !e.activo).map(e => e.modelo).sort(), ['LC100-256', 'LC100-512', 'LC230-256', 'LC300-256', 'LC300-512-280']);
+  assert.equal(cat['LC230-512'].specs.p_recomendada_w, 5100);
+  assert.equal(cat['LC300-512-314'].specs.p_recomendada_w, 7500);
 });
 
 prueba('585 W con Sosen a 5 °C: de 4 a 9 paneles por string', () => {
@@ -140,25 +150,74 @@ prueba('temperatura: Voc sube con frío, Vmp baja con calor', () => {
   assert.ok(Math.abs(e.vmpCaliente - 37.6) < 0.1);
 });
 
-prueba('baterías: 1 × LC230 en Sosen 15 kW limita potencia; 2 no', () => {
-  const b = cat['LC230-512'];
-  const uno = validarBaterias(S15, b, 1);
-  assert.ok(uno.avisos.some(a => a.nivel === 'confirmar' && /10,2 kW/.test(a.texto)));
-  const dos = validarBaterias(S15, b, 2, 20);
-  assert.deepEqual(dos.avisos, []);
-  assert.equal(dos.kwh, 23.55);
+const F3 = cat['FOC-3K-24'];
+const B12 = cat['FOC-12V-200AH'];
+const B12g = cat['FOC-12V-300AH'];
+const B11 = cat['LC230-512'];
+const B16 = cat['LC300-512-314'];
+
+prueba('24 V: 2 baterías de 12,8 V en serie → un grupo, 5,12 kWh, válido', () => {
+  const r = validarBaterias(F3, B12, 2);
+  assert.equal(r.valido, true);
+  assert.equal(r.serie, 2);
+  assert.equal(r.grupos, 1);
+  assert.equal(r.kwh, 5.12);
+  assert.ok(!r.avisos.some(a => a.nivel !== 'info'));
 });
 
-prueba('baterías: 24 V en inversor de 48 V → corregir; energía insuficiente → confirmar', () => {
+prueba('24 V: 3 baterías de 12 V → corregir (van de a 2); 4 → confirmar (regla: siempre 2)', () => {
+  assert.equal(validarBaterias(F3, B12, 3).valido, false);
+  const r = validarBaterias(F3, B12, 4);
+  assert.equal(r.valido, true);
+  assert.ok(r.avisos.some(a => a.nivel === 'confirmar' && /siempre 2/.test(a.texto)));
+});
+
+prueba('48 V con baterías de 12 V → corregir (regla Sinergy)', () => {
+  const r = validarBaterias(S10, B12, 4);
+  assert.equal(r.valido, false);
+  assert.match(r.avisos[0].texto, /51,2 V/);
+});
+
+prueba('LC de 25,6 V en 48 V → corregir (no se pueden poner en serie)', () => {
   assert.equal(validarBaterias(S10, cat['LC230-256'], 2).valido, false);
-  const r = validarBaterias(S10, cat['LC230-512'], 1, 16);
-  assert.ok(r.avisos.some(a => /16 kWh/.test(a.texto)));
 });
 
-prueba('baterías con FOC: corriente estimada por potencia', () => {
-  const r = validarBaterias(F64, cat['LC100-512'], 1);
+prueba('48 V: potencia recomendada por batería (5,1 / 7,5 kW) contra la cotización', () => {
+  const ok2 = validarBaterias(cat['SSE-HL12K-P2SA'], B16, 2, { potenciaW: 12000 });
+  assert.equal(ok2.pBanco, 15000);
+  assert.ok(!ok2.avisos.some(a => a.nivel === 'confirmar'));
+  const poco = validarBaterias(cat['SSE-HL12K-P2SA'], B16, 2, { potenciaW: 16000 });
+  assert.ok(poco.avisos.some(a => a.nivel === 'confirmar' && /agregue baterías/.test(a.texto)));
+  const info = validarBaterias(S15, B11, 1);
+  assert.ok(info.avisos.some(a => a.nivel === 'info' && /5,1 kW.*15 kW/.test(a.texto)));
+});
+
+prueba('energía del banco menor a la cotizada → confirmar', () => {
+  const r = validarBaterias(S10, B11, 1, { energiaKwh: 16 });
+  assert.ok(r.avisos.some(a => a.nivel === 'confirmar' && /16 kWh/.test(a.texto)));
+  assert.ok(validarBaterias(S10, B11, 1, 16).avisos.some(a => /16 kWh/.test(a.texto)), 'acepta el número directo');
+});
+
+prueba('sin regla de potencia: se compara la corriente (estimada en FOC)', () => {
+  const r = validarBaterias(F64, { specs: { kwh_util: 5, v_nominal: 48, i_descarga_max: 100 } }, 1);
   assert.equal(r.iInversor, 148);
   assert.ok(r.avisos.some(a => /estimado/.test(a.texto)));
+});
+
+const activas = Object.values(cat).filter(e => e.tipo === 'bateria');
+const soloActivas = activas.filter(e => e.activo);
+prueba('sugerir 24 V: siempre 2 de 12 V, la menor que cubra la energía', () => {
+  assert.deepEqual(((s) => [s.bateria.modelo, s.cantidad])(sugerirBaterias(F3, activas, { energiaKwh: 4 })), ['FOC-12V-200AH', 2]);
+  assert.deepEqual(((s) => [s.bateria.modelo, s.cantidad])(sugerirBaterias(F3, activas, { energiaKwh: 6 })), ['FOC-12V-300AH', 2]);
+  assert.deepEqual(((s) => [s.bateria.modelo, s.cantidad])(sugerirBaterias(F3, activas, { energiaKwh: 12 })), ['FOC-12V-300AH', 2]);
+});
+
+prueba('sugerir 48 V: máx(energía, potencia), menos baterías y menos sobrante', () => {
+  const s = sugerirBaterias(S10, activas, { energiaKwh: 20, potenciaW: 9000 });
+  assert.deepEqual([s.bateria.modelo, s.cantidad], ['LC230-512', 2]);
+  const p = sugerirBaterias(S15, soloActivas, { energiaKwh: 10, potenciaW: 14000 });
+  assert.deepEqual([p.bateria.modelo, p.cantidad], ['LC300-512-314', 2]);
+  assert.ok(!activas.filter(b => !b.activo).some(b => b.modelo === s.bateria.modelo));
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);

@@ -71,6 +71,22 @@ El límite de 150 V que da la ficha se muestra solo como información.
   - Comercial no ve la pestaña ni consulta el catálogo.
   - Celular de 390 px sin desbordes.
 
+## Fase 4.1 — Baterías con las reglas de Sinergy (migración 006)
+
+Son las reglas de la dimensionadora anterior:
+
+- **24 V** (inversor FOC de 3 kW): **siempre 2 baterías de 12,8 V en serie**, de 2,56 kWh (200 Ah, conocida como "2,9 kWh") o de 3,84 kWh (300 Ah, "4 kWh").
+  - Una cantidad impar se marca para corregir.
+  - Una cantidad distinta de 2 se marca para confirmar.
+- **48 V** (5 kW o más): baterías de 51,2 V de 11,78 kWh ("11 kWh") y 16,08 kWh ("16 kWh").
+  - Baterías de 12 V en un sistema de 48 V se marcan para corregir.
+  - **Potencia recomendada por batería:** 5,1 kW la de 11 kWh y 7,5 kW la de 16 kWh. Se compara con la carga continua de la cotización.
+- **"Sugerir baterías":**
+  - En 24 V, siempre 2 de 12 V: la menor que cubra la energía, o la mayor si ninguna alcanza.
+  - En 48 V, la cantidad es la mayor entre la que pide la energía y la que pide la potencia. Gana la opción con menos baterías y menos sobrante.
+- **Inactivas:** las LC de 25,6 V y las de 5 kWh y 14,3 kWh, porque no se usan. El administrador puede activarlas.
+- **Equipos ya editados:** la migración no pisa la potencia recomendada si ya se cambió en Administración.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.
