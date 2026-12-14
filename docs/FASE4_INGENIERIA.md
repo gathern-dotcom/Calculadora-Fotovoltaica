@@ -137,6 +137,24 @@ Son las reglas de la dimensionadora anterior:
 - **Pendiente:** breakers, DPS, tubería, canaleta y mano de obra, que aún no están en la lista de precios.
 - **Lo que ve el asesor:** la línea de estructura (filas y anclaje) y la estructura adicional, sin precios.
 
+## Fase 4.4 — Dimensionamiento preliminar desde el consumo
+
+Ingeniería nunca arranca de cero:
+- **Con kit cotizado:** la base es el kit, igual que antes.
+- **Sin kit** (a la medida, trifásico o consumo alto): la base se calcula **desde el consumo**, como la dimensionadora anterior (`dimensionarPreliminar` en `lib/ingenieria.js`):
+  1. **Paneles:** kWp requeridos ÷ potencia del panel, redondeado hacia arriba. Se usa el panel activo de mayor potencia que tenga ficha.
+  2. **Inversor:** el más pequeño que cubra la potencia que pide la cotización (inversor mínimo o carga continua) y acepte esos paneles con una conexión válida.
+     - En FOC se sube al múltiplo de la serie.
+     - Si son muy pocos paneles para el inversor, se suben al mínimo que el inversor acepta, con aviso.
+  3. **Baterías:** con las reglas de Sinergy (12,8 V en pares para 24 V; 51,2 V por energía y potencia).
+  4. **Si un solo inversor no alcanza:** se propone el mayor con lo máximo que acepta, y una nota dice que se requieren varios inversores (ajuste manual).
+  5. **Trifásico:** una nota avisa que el catálogo no tiene inversores trifásicos.
+- **Botones:**
+  - **"↺ Partir del kit cotizado"** y **"⚙ Dimensionar desde el consumo"** sirven para cambiar de base cuando se quiera.
+  - Al cambiar de base se conservan el lugar, las temperaturas, las notas y los parámetros de estructura.
+  - Un recuadro azul dice de dónde salió la base y qué supuso.
+- **Pruebas:** con los 30 casos del Excel, la conexión siempre es válida. Cuando los requisitos caben en un inversor de 15 kW, el previo los cubre con un solo inversor; cuando no, lo avisa.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.

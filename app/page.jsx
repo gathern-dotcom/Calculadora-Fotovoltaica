@@ -891,6 +891,7 @@ function DimensionadorApp({ perfil, salir }) {
             catalogo={catalogo}
             kit={kitCotizado}
             resultado={resultadoV5}
+            entrada={cotizacion.entrada}
             proyectoId={proyectoId}
             cliente={projectMeta.cliente}
             diseno={diseno}

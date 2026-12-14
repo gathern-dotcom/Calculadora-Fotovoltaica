@@ -2,7 +2,8 @@
 // Uso: npm run verificar:ingenieria
 import assert from 'assert/strict';
 import fs from 'fs';
-import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit, cambiosFrenteAKit, costoEquipos } from '../lib/ingenieria.js';
+import { rangoSerie, validarStrings, sugerirStrings, validarBaterias, sugerirBaterias, panelEnCondiciones, equiposDelKit, cambiosFrenteAKit, costoEquipos, dimensionarPreliminar } from '../lib/ingenieria.js';
+import { dimensionarV5 } from '../lib/motor-v5.js';
 
 // Arma el catálogo con las migraciones 005 y 006, igual que queda en producción
 const leer = f => fs.readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8');
@@ -284,6 +285,52 @@ prueba('costo de equipos con la lista de precios; avisa lo que no tiene precio',
   assert.deepEqual(c.sinPrecio, []);
   const sin = costoEquipos({ ...eq, inversor: { nombre: 'Sin código' } }, precios);
   assert.deepEqual(sin.sinPrecio, ['Sin código']);
+});
+
+// ---------- Dimensionamiento preliminar desde el consumo ----------
+const catalogo = Object.values(cat).map(e => ({ ...e, nombre: e.modelo, fuente: e.modelo === 'LNVU-590N' ? 'experiencia' : 'ficha' }));
+const casos = JSON.parse(fs.readFileSync(new URL('./casos-excel-v5.json', import.meta.url)));
+prueba('preliminar para los 30 casos del Excel: conexión válida, paneles e inversor suficientes', () => {
+  let unoSolo = 0;
+  for (const [i, c] of casos.entries()) {
+    const r = dimensionarV5(c.entrada, kitsExcel);
+    const d = dimensionarPreliminar(r, catalogo, C5);
+    assert.ok(d && d.panel && d.inversor && d.nPaneles > 0, `caso ${i}`);
+    const v = validarStrings(d.panel, d.inversor, d.config, C5);
+    assert.ok(v.valido, `caso ${i}: ${v.avisos.map(a => a.texto).join(' | ')}`);
+    assert.equal(v.totalPaneles, d.nPaneles, `caso ${i}`);
+    const necesarios = Math.ceil((r.kwpNecesario * 1000) / d.panel.specs.pmax - 1e-9);
+    const alcanza = !d.notas.some(n => /no alcanza/.test(n));
+    const pReq = Math.max(r.inversorMinKw * 1000, r.cargaContinua);
+    const cabeEnUno = pReq <= 15000 && necesarios * 625 <= 22500;
+    assert.equal(alcanza, cabeEnUno, `caso ${i}: requiere ${pReq} W y ${necesarios} paneles`);
+    if (alcanza) {
+      unoSolo++;
+      assert.ok(d.nPaneles >= necesarios, `caso ${i}: ${d.nPaneles} < ${necesarios}`);
+      assert.ok(d.inversor.specs.potencia_w >= Math.max(r.inversorMinKw * 1000, r.cargaContinua), `caso ${i} inversor`);
+    }
+    if (d.bateria) assert.ok(validarBaterias(d.inversor, d.bateria, d.nBaterias).valido, `caso ${i} baterías`);
+  }
+  assert.ok(unoSolo > 0);
+});
+
+prueba('preliminar: consumo del Kit 08 da 625 W y un Sosen; uno chico da FOC con 2 de 12 V o 48 V', () => {
+  const r = dimensionarV5({ ...casos[0].entrada, meses: [600, 620, 580, 610, 600, 590], equipos: [] }, kitsExcel);
+  const d = dimensionarPreliminar(r, catalogo, C5);
+  assert.equal(d.panel.modelo, 'LNDT-625N', 'el de mayor potencia con ficha');
+  assert.ok(d.nPaneles >= Math.ceil(r.kwpNecesario * 1000 / 625 - 1e-9));
+  const chico = dimensionarPreliminar({ kwpNecesario: 1.5, inversorMinKw: 1, cargaContinua: 800, bateriaNominal: 4 }, catalogo, C5);
+  assert.equal(chico.inversor.modelo, 'FOC-3K-24');
+  assert.deepEqual([chico.bateria.modelo, chico.nBaterias], ['FOC-12V-200AH', 2]);
+  assert.equal(chico.nPaneles, 4, '3 paneles con strings de 2 → 4');
+});
+
+prueba('preliminar: consumo enorme → el inversor mayor y nota de varios inversores; trifásico avisa', () => {
+  const d = dimensionarPreliminar({ kwpNecesario: 40, inversorMinKw: 20, cargaContinua: 20000, bateriaNominal: 60 }, catalogo, C5, { trifasico: true });
+  assert.equal(d.inversor.modelo, 'SSE-HL15K-P2SA');
+  assert.ok(validarStrings(d.panel, d.inversor, d.config, C5).valido);
+  assert.ok(d.notas.some(n => /varios inversores/.test(n)));
+  assert.ok(d.notas.some(n => /trifásico/.test(n)));
 });
 
 console.log(`\n${ok} pruebas correctas${process.exitCode ? ' — HAY FALLAS' : ''}`);
