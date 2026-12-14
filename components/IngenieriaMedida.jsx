@@ -1,0 +1,321 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { rangoSerie, sugerirStrings, validarBaterias, validarStrings } from '../lib/ingenieria';
+import { equiposDelKit } from '../lib/catalogo';
+
+const INPUT = 'w-full border border-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-brand-blue bg-[#FFFDE7]';
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: d }));
+const num = v => {
+  const n = Number(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+const ESTILO = { corregir: 'border-red-300 bg-red-50 text-red-800', confirmar: 'border-amber-300 bg-amber-50 text-amber-900', info: 'border-gray-200 bg-gray-50 text-gray-700' };
+const CARD = 'bg-white border border-border rounded-xl p-4 sm:p-5';
+const TITULO = { corregir: 'Corregir', confirmar: 'Confirmar', info: 'Para tener en cuenta' };
+
+// Diseño inicial a partir del kit cotizado
+function disenoDesdeKit(kit, equipos, condiciones) {
+  const base = equiposDelKit(kit, equipos);
+  const cond = { tMin: condiciones.tMin, tCeldaMax: condiciones.tCeldaMax };
+  const panel = base.panel || equipos.filter(e => e.tipo === 'panel' && e.activo).sort((a, b) => b.specs.pmax - a.specs.pmax)[0];
+  const inversor = base.inversor || equipos.find(e => e.tipo === 'inversor' && e.activo);
+  const nPaneles = base.nPaneles || 10;
+  const sug = panel && inversor ? sugerirStrings(panel, inversor, nPaneles, cond) : null;
+  return {
+    sitio: '',
+    tMin: cond.tMin,
+    tCeldaMax: cond.tCeldaMax,
+    panel: panel?.modelo || '',
+    inversor: inversor?.modelo || '',
+    nPaneles,
+    config: sug ? sug.config : { mppts: [{ strings: [] }] },
+    bateria: base.bateria?.modelo || '',
+    nBaterias: base.nBaterias || 0
+  };
+}
+
+export default function IngenieriaMedida({ catalogo, kit, resultado, proyectoId, cliente, diseno, setDiseno, onGuardar, onIrACotizador }) {
+  const { equipos, condiciones, cargando, error } = catalogo;
+  const [estado, setEstado] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones));
+  }, [diseno, equipos, kit, condiciones, setDiseno]);
+
+  const porModelo = useMemo(() => Object.fromEntries(equipos.map(e => [`${e.tipo}:${e.modelo}`, e])), [equipos]);
+  const d = diseno;
+  const panel = d ? porModelo[`panel:${d.panel}`] : null;
+  const inversor = d ? porModelo[`inversor:${d.inversor}`] : null;
+  const bateria = d?.bateria ? porModelo[`bateria:${d.bateria}`] : null;
+  const cond = d ? { tMin: num(d.tMin), tCeldaMax: num(d.tCeldaMax) || 70 } : condiciones;
+  const inv = inversor?.specs || {};
+  const esFoc = inv.familia === 'foc';
+
+  const analisis = useMemo(() => (panel && inversor && d ? validarStrings(panel, inversor, d.config, cond) : null), [panel, inversor, d, cond.tMin, cond.tCeldaMax]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rango = panel && inversor ? rangoSerie(panel, inversor, cond) : null;
+  const banco = inversor && bateria ? validarBaterias(inversor, bateria, d.nBaterias, resultado?.bateriaNominal || null) : null;
+
+  if (cargando && !equipos.length) return <div className={`${CARD} text-sm text-brand-muted`}>Cargando catálogo de equipos…</div>;
+  if (error) return <div className={`${CARD} text-sm text-brand-danger`}>{error}</div>;
+  if (!d) return null;
+
+  const cambiar = (campo, valor) => setDiseno(x => ({ ...x, [campo]: valor }));
+  const sugerir = (n = d.nPaneles) => {
+    if (!panel || !inversor) return;
+    const s = sugerirStrings(panel, inversor, num(n), cond);
+    if (!s) {
+      setEstado({ tipo: 'danger', mensaje: `No hay una conexión válida para ${n} paneles con este inversor y este panel. Cambie la cantidad o el inversor.` });
+      return;
+    }
+    setDiseno(x => ({ ...x, config: s.config, nPaneles: s.paneles }));
+    setEstado(s.exacto ? null : { tipo: 'warning', mensaje: `Con ${n} paneles no hay conexión válida: se propone ${s.paneles}.` });
+  };
+  const cambiarEquipo = (campo, modelo) => {
+    setDiseno(x => ({ ...x, [campo]: modelo }));
+    setEstado(null);
+  };
+  const ponerString = (i, j, valor) => {
+    setDiseno(x => {
+      const mppts = x.config.mppts.map(m => ({ strings: [...m.strings] }));
+      while (mppts.length <= i) mppts.push({ strings: [] });
+      const v = Math.max(0, Math.round(num(valor)));
+      if (v === 0) mppts[i].strings.splice(j, 1);
+      else mppts[i].strings[j] = v;
+      mppts[i].strings = mppts[i].strings.filter(Boolean);
+      return { ...x, config: { mppts } };
+    });
+  };
+  const ponerStringsFoc = cantidad => {
+    const k = Math.max(0, Math.round(num(cantidad)));
+    setDiseno(x => ({ ...x, config: { mppts: [{ strings: Array(k).fill(inv.serie || 1) }] } }));
+  };
+
+  const guardar = async () => {
+    setGuardando(true);
+    setEstado(null);
+    try {
+      await onGuardar({
+        ...d,
+        resumen: analisis
+          ? {
+              valido: analisis.valido && (banco ? banco.valido : true),
+              totalPaneles: analisis.totalPaneles,
+              kwp: Math.round(analisis.potenciaDc) / 1000,
+              strings: d.config.mppts.map(m => m.strings),
+              bateriaKwh: banco?.kwh ?? 0,
+              avisos: [...analisis.avisos, ...(banco?.avisos || [])].map(a => `${a.nivel}: ${a.texto}`)
+            }
+          : null,
+        guardadoEn: new Date().toISOString()
+      });
+      setEstado({ tipo: 'success', mensaje: '✓ Diseño guardado en el proyecto.' });
+    } catch (err) {
+      setEstado({ tipo: 'danger', mensaje: err.message || 'No se pudo guardar el diseño.' });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const de = t => equipos.filter(e => e.tipo === t && (e.activo || e.modelo === d[t === 'panel' ? 'panel' : t === 'inversor' ? 'inversor' : 'bateria']));
+  const avisos = [...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
+  const grupos = ['corregir', 'confirmar', 'info'].map(n => ({ n, items: avisos.filter(a => a.nivel === n) })).filter(g => g.items.length);
+  const filasMppt = esFoc ? 1 : inv.mppts || 1;
+  const strMax = esFoc ? 0 : inv.strings_por_mppt || 1;
+  const totalDistinto = analisis && analisis.totalPaneles !== num(d.nPaneles);
+
+  return (
+    <div className="space-y-4">
+      <div className={CARD}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-brand-text m-0">📐 Ingeniería a la medida</h2>
+            <p className="text-xs text-brand-muted mt-1 mb-0">
+              {proyectoId ? <>Proyecto: <strong>{cliente || 'sin nombre'}</strong></> : 'Sin proyecto abierto: el diseño no se puede guardar hasta abrir o guardar la cotización.'}
+              {kit ? ` · Cotizado: Kit ${kit.codigo} (${kit.paneles} × ${kit.panel_w} W, ${kit.inversor})` : resultado?.aLaMedida ? ' · Cotización: proyecto a la medida' : ''}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-blue" onClick={() => { setDiseno(disenoDesdeKit(kit, equipos, condiciones)); setEstado(null); }}>
+              ↺ Partir de la cotización
+            </button>
+            {!proyectoId && onIrACotizador && (
+              <button type="button" className="text-xs font-semibold px-3 py-2 rounded-lg border border-border bg-white text-brand-muted" onClick={onIrACotizador}>Ir al cotizador</button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 1. Sitio */}
+      <div className={CARD}>
+        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">1. Condiciones del sitio</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="text-xs text-brand-muted">Lugar
+            <input className={INPUT} value={d.sitio || ''} placeholder="Ej. vereda, municipio, altura" onChange={e => cambiar('sitio', e.target.value)} />
+          </label>
+          <label className="text-xs text-brand-muted">Temperatura mínima (°C)
+            <input className={INPUT} inputMode="decimal" aria-label="Temperatura mínima" value={d.tMin} onChange={e => cambiar('tMin', e.target.value)} />
+            <span className="block mt-0.5">La madrugada más fría del lugar. Más frío = más voltaje en los strings.</span>
+          </label>
+          <label className="text-xs text-brand-muted">Temperatura máx. de celda (°C)
+            <input className={INPUT} inputMode="decimal" value={d.tCeldaMax} onChange={e => cambiar('tCeldaMax', e.target.value)} />
+            <span className="block mt-0.5">Panel al sol de mediodía. Más calor = menos voltaje.</span>
+          </label>
+        </div>
+      </div>
+
+      {/* 2. Equipos */}
+      <div className={CARD}>
+        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">2. Equipos</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="text-xs text-brand-muted">Panel
+            <select className={INPUT} aria-label="Panel" value={d.panel} onChange={e => cambiarEquipo('panel', e.target.value)}>
+              {de('panel').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
+            </select>
+            {panel && <span className="block mt-0.5">Voc {panel.specs.voc} V · Vmp {panel.specs.vmp} V · Isc {panel.specs.isc} A · Imp {panel.specs.imp} A</span>}
+          </label>
+          <label className="text-xs text-brand-muted">Inversor
+            <select className={INPUT} aria-label="Inversor" value={d.inversor} onChange={e => cambiarEquipo('inversor', e.target.value)}>
+              {de('inversor').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}{p.fuente === 'experiencia' ? ' (regla Sinergy)' : ''}</option>)}
+            </select>
+            {inversor && (
+              <span className="block mt-0.5">
+                {esFoc
+                  ? `Regla Sinergy: strings de ${inv.serie}, máx. ${inv.max_paneles} paneles`
+                  : `${inv.mppts} MPPT × ${inv.strings_por_mppt} strings · máx. ${inv.v_dc_max} V · MPPT ${inv.v_mppt_min}–${inv.v_mppt_max} V · ${inv.i_mppt_max} A`}
+              </span>
+            )}
+          </label>
+          <label className="text-xs text-brand-muted">Cantidad de paneles
+            <div className="flex gap-2">
+              <input className={INPUT} inputMode="numeric" aria-label="Cantidad de paneles" value={d.nPaneles} onChange={e => cambiar('nPaneles', e.target.value)} />
+              <button type="button" className="text-xs font-semibold px-3 rounded-lg bg-brand-blue text-white whitespace-nowrap" onClick={() => sugerir()}>Sugerir conexión</button>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      {/* 3. Strings */}
+      <div className={CARD}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">3. Conexión de strings</h3>
+          {rango && (
+            <span className="text-xs text-brand-muted">
+              {rango.porRegla ? `Strings de ${rango.min} paneles (regla Sinergy)` : `Con ${cond.tMin} °C: de ${rango.min} a ${rango.max} paneles por string`}
+            </span>
+          )}
+        </div>
+
+        {esFoc ? (
+          <label className="text-xs text-brand-muted block max-w-xs">Strings de {inv.serie} paneles en paralelo
+            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de strings" value={d.config.mppts[0]?.strings.length || 0} onChange={e => ponerStringsFoc(e.target.value)} />
+          </label>
+        ) : (
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(filasMppt, 4)}, minmax(0, 1fr))` }}>
+            {Array.from({ length: filasMppt }).map((_, i) => (
+              <div key={i} className="border border-border rounded-lg p-2">
+                <div className="text-xs font-semibold text-brand-text mb-1">MPPT {i + 1}</div>
+                {Array.from({ length: strMax }).map((__, j) => (
+                  <label key={j} className="text-[11px] text-brand-muted block">String {j + 1}
+                    <input className={INPUT} inputMode="numeric" aria-label={`MPPT ${i + 1} string ${j + 1}`} placeholder="—"
+                      value={d.config.mppts[i]?.strings[j] ?? ''} onChange={e => ponerString(i, j, e.target.value)} />
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {analisis && analisis.filas.some(f => f.strings.length) && (
+          <div className="overflow-x-auto mt-3">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-brand-muted border-b border-border">
+                  <th className="py-1 pr-2">{esFoc ? 'Entrada' : 'MPPT'}</th><th className="pr-2">Strings</th><th className="pr-2">Paneles</th>
+                  <th className="pr-2" title={`A ${cond.tMin} °C`}>Voc máx (frío)</th><th className="pr-2" title={`Celda a ${cond.tCeldaMax} °C`}>Vmp mín (calor)</th>
+                  <th className="pr-2">Corriente Imp</th><th className="pr-2">Isc</th><th>kWp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {analisis.filas.filter(f => f.strings.length).map(f => {
+                  const rojoV = !esFoc && f.vocMax > inv.v_dc_max;
+                  const ambarV = !esFoc && f.vmpMin < inv.v_mppt_min;
+                  const ambarI = !esFoc && inv.i_mppt_max && f.imp > inv.i_mppt_max;
+                  const rojoI = !esFoc && inv.isc_mppt_max && f.isc > inv.isc_mppt_max;
+                  return (
+                    <tr key={f.mppt} className="border-b border-border">
+                      <td className="py-1 pr-2 font-semibold">{f.mppt}</td>
+                      <td className="pr-2">{f.strings.length} × {f.strings.join(' / ')}</td>
+                      <td className="pr-2">{f.paneles}</td>
+                      <td className={`pr-2 ${rojoV ? 'text-red-700 font-bold' : ''}`}>{fmt(f.vocMax, 0)} V{!esFoc ? <span className="text-brand-muted"> / {inv.v_dc_max}</span> : ''}</td>
+                      <td className={`pr-2 ${ambarV ? 'text-amber-700 font-bold' : ''}`}>{fmt(f.vmpMin, 0)} V</td>
+                      <td className={`pr-2 ${ambarI ? 'text-amber-700 font-bold' : ''}`}>{fmt(f.imp)} A{!esFoc && inv.i_mppt_max ? <span className="text-brand-muted"> / {inv.i_mppt_max}</span> : ''}</td>
+                      <td className={`pr-2 ${rojoI ? 'text-red-700 font-bold' : ''}`}>{fmt(f.isc)} A</td>
+                      <td>{fmt(f.potencia / 1000, 2)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {analisis && (
+          <p className="text-xs mt-2 mb-0 text-brand-text" data-testid="resumen-strings">
+            <strong>{analisis.totalPaneles} paneles</strong> · {fmt(analisis.potenciaDc / 1000, 2)} kWp
+            {analisis.relacionDcAc !== null ? ` · paneles/inversor ${fmt(analisis.relacionDcAc * 100, 0)} %` : ''}
+            {totalDistinto ? <span className="text-amber-700"> · la cantidad de paneles indicada es {d.nPaneles}</span> : ''}
+            {' · '}
+            <span className={analisis.valido ? 'text-green-700 font-semibold' : 'text-red-700 font-semibold'}>{analisis.valido ? 'Conexión válida' : 'Conexión con errores'}</span>
+          </p>
+        )}
+      </div>
+
+      {/* 4. Baterías */}
+      <div className={CARD}>
+        <h3 className="text-sm font-bold text-brand-text mt-0 mb-2">4. Banco de baterías</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="text-xs text-brand-muted sm:col-span-2">Batería
+            <select className={INPUT} aria-label="Batería" value={d.bateria} onChange={e => cambiarEquipo('bateria', e.target.value)}>
+              <option value="">Sin baterías</option>
+              {de('bateria').map(p => <option key={p.modelo} value={p.modelo}>{p.nombre}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-brand-muted">Cantidad
+            <input className={INPUT} inputMode="numeric" aria-label="Cantidad de baterías" value={d.nBaterias} onChange={e => cambiar('nBaterias', e.target.value)} />
+          </label>
+        </div>
+        {banco && (
+          <p className="text-xs mt-2 mb-0 text-brand-text">
+            <strong>{fmt(banco.kwh, 2)} kWh útiles</strong> · entregan hasta {banco.iDescarga} A{banco.iInversor ? ` (el inversor pide hasta ${banco.iInversor} A)` : ''}
+            {resultado?.bateriaNominal ? ` · la cotización pide ${fmt(resultado.bateriaNominal, 2)} kWh` : ''}
+          </p>
+        )}
+      </div>
+
+      {/* Avisos */}
+      {grupos.length > 0 && (
+        <div className={`${CARD} space-y-2`} data-testid="avisos-ingenieria">
+          {grupos.map(g => (
+            <div key={g.n} className={`border rounded-lg px-3 py-2 text-xs ${ESTILO[g.n]}`}>
+              <strong>{TITULO[g.n]}</strong>
+              <ul className="m-0 mt-1 pl-4">{g.items.map((a, i) => <li key={i}>{a.texto}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className={`${CARD} flex flex-wrap items-center gap-3`}>
+        <button type="button" disabled={!proyectoId || guardando} onClick={guardar}
+          className="text-sm font-semibold px-4 py-2 rounded-lg bg-brand-blue text-white disabled:opacity-50">
+          {guardando ? 'Guardando…' : 'Guardar diseño en el proyecto'}
+        </button>
+        <span className="text-xs text-brand-muted">Cableado, protecciones y lista de materiales: próxima etapa.</span>
+        {estado && (
+          <span role="status" className={`text-xs ${estado.tipo === 'danger' ? 'text-brand-danger' : estado.tipo === 'success' ? 'text-green-700' : 'text-amber-700'}`}>{estado.mensaje}</span>
+        )}
+      </div>
+    </div>
+  );
+}
