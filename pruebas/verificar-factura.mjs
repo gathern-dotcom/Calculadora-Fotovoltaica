@@ -214,11 +214,52 @@ await pruebaAsync('Gemini: envía la imagen y el prompt; salta modelos 404', asy
   assert.match(llamadas[1].url, /models\/m2:generateContent/);
 });
 
-await pruebaAsync('Gemini: límite de uso (429) da mensaje claro y no reintenta', async () => {
+await pruebaAsync('Gemini: 429 en todos los modelos → mensaje de límite', async () => {
   let n = 0;
   const fetchImpl = async () => { n++; return respuesta(429, {}); };
   await assert.rejects(leerFacturaGemini({ archivos: validarArchivos(archivo), apiKey: 'k', fetchImpl, modelos: ['a', 'b'] }), e => e.status === 429 && /límite/.test(e.message));
+  assert.equal(n, 2, 'prueba el segundo modelo (cada modelo tiene su propio cupo)');
+});
+
+await pruebaAsync('Gemini: saturado (503) o JSON dañado → siguiente modelo', async () => {
+  const usados = [];
+  const fetchImpl = async url => {
+    usados.push(url.match(/models\/([^:]+)/)[1]);
+    if (usados.length === 1) return respuesta(503, { error: 'overloaded' });
+    if (usados.length === 2) return respuesta(200, { candidates: [{ content: { parts: [{ text: 'no es json' }] } }] });
+    return respuesta(200, { candidates: [{ content: { parts: [{ text: 'pensando…', thought: true }, { text: '{"consumo_kwh": 682}' }] } }] });
+  };
+  const r = await leerFacturaGemini({ archivos: validarArchivos(archivo), apiKey: 'k', fetchImpl, modelos: ['a', 'b', 'c'] });
+  assert.deepEqual(usados, ['a', 'b', 'c']);
+  assert.equal(r.factura.consumo_kwh, 682);
+  assert.equal(r.intentos, 3);
+});
+
+await pruebaAsync('Gemini: pide alta resolución y, si el modelo no la acepta, repite sin ella', async () => {
+  const cuerpos = [];
+  const fetchImpl = async (url, opts) => {
+    const b = JSON.parse(opts.body); cuerpos.push(b.generationConfig);
+    if (b.generationConfig.mediaResolution) return respuesta(400, { error: { message: 'Unknown name "mediaResolution"' } });
+    return respuesta(200, { candidates: [{ content: { parts: [{ text: '{"consumo_kwh": 1}' }] } }] });
+  };
+  const r = await leerFacturaGemini({ archivos: validarArchivos(archivo), apiKey: 'k', fetchImpl, modelos: ['a'] });
+  assert.equal(cuerpos[0].mediaResolution, 'MEDIA_RESOLUTION_HIGH');
+  assert.equal(cuerpos[1].mediaResolution, undefined);
+  assert.equal(r.factura.consumo_kwh, 1);
+});
+
+await pruebaAsync('Gemini: clave inválida (403) no reintenta', async () => {
+  let n = 0;
+  const fetchImpl = async () => { n++; return respuesta(403, {}); };
+  await assert.rejects(leerFacturaGemini({ archivos: validarArchivos(archivo), apiKey: 'k', fetchImpl, modelos: ['a', 'b'] }), /GEMINI_API_KEY/);
   assert.equal(n, 1);
+});
+
+await pruebaAsync('Gemini: no se pasa del tiempo total de la función', async () => {
+  let reloj = 0;
+  const fetchImpl = async () => { reloj += 30000; return respuesta(503, {}); };
+  await assert.rejects(leerFacturaGemini({ archivos: validarArchivos(archivo), apiKey: 'k', fetchImpl, modelos: ['a', 'b', 'c', 'd'], ahora: () => reloj }), /saturado/);
+  assert.ok(reloj <= 60000, `usó ${reloj} ms`);
 });
 
 await pruebaAsync('Gemini: sin clave → error de configuración', async () => {

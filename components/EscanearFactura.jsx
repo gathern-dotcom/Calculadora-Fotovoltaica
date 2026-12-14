@@ -5,8 +5,9 @@ import { apiFetch } from '../lib/api';
 import { LIMITES_FACTURA, aNumero, mesesParaCotizador, resumenFactura } from '../lib/factura';
 
 const INPUT = 'w-full border border-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-blue';
-const MAX_LADO = 2000; // px: suficiente para leer números, liviano para subir con datos móviles
-const MAX_PDF = 3 * 1024 * 1024;
+const MAX_LADO = 3000; // px: números pequeños legibles (tirillas) sin pasarse del límite de envío
+const MAX_BASE64 = 3_800_000; // total de la petición: Vercel corta en 4,5 MB
+const MAX_PDF = 2.8 * 1024 * 1024; // en base64 crece ~33 %: debe quedar bajo el límite del servidor
 const num = v => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 }));
 
 const leerBase64 = archivo =>
@@ -18,7 +19,7 @@ const leerBase64 = archivo =>
   });
 
 // Reduce y pasa a JPEG la foto del celular; si el navegador no la puede abrir (p. ej. HEIC), la manda tal cual
-async function prepararImagen(archivo) {
+async function prepararImagen(archivo, presupuesto) {
   try {
     const url = URL.createObjectURL(archivo);
     const img = await new Promise((ok, mal) => {
@@ -27,25 +28,35 @@ async function prepararImagen(archivo) {
       i.onerror = mal;
       i.src = url;
     });
-    const escala = Math.min(1, MAX_LADO / Math.max(img.naturalWidth, img.naturalHeight));
+    let escala = Math.min(1, MAX_LADO / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.naturalWidth * escala);
-    canvas.height = Math.round(img.naturalHeight * escala);
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    let datos = '';
+    // baja primero la calidad y luego el tamaño hasta que quepa
+    for (let i = 0; i < 6; i++) {
+      canvas.width = Math.round(img.naturalWidth * escala);
+      canvas.height = Math.round(img.naturalHeight * escala);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      datos = canvas.toDataURL('image/jpeg', i === 0 ? 0.88 : 0.78).split(',')[1];
+      if (datos.length <= presupuesto) break;
+      if (i > 0) escala *= 0.8;
+    }
     URL.revokeObjectURL(url);
-    return { mime: 'image/jpeg', datos: canvas.toDataURL('image/jpeg', 0.85).split(',')[1] };
+    return { mime: 'image/jpeg', datos };
   } catch {
     return { mime: archivo.type || 'image/jpeg', datos: await leerBase64(archivo) };
   }
 }
 
-async function prepararArchivo(archivo) {
+async function prepararArchivo(archivo, presupuesto) {
   if (archivo.type === 'application/pdf') {
-    if (archivo.size > MAX_PDF) throw new Error('El PDF pesa más de 3 MB. Tome una foto de la factura en su lugar.');
+    if (archivo.size > MAX_PDF) throw new Error('El PDF pesa más de 2,8 MB. Tome una foto de la factura en su lugar.');
     return { mime: 'application/pdf', datos: await leerBase64(archivo) };
   }
   if (!archivo.type.startsWith('image/')) throw new Error('Use una foto o un PDF de la factura.');
-  return prepararImagen(archivo);
+  return prepararImagen(archivo, presupuesto);
 }
 
 export default function EscanearFactura({ entrada, setEntrada }) {
@@ -68,9 +79,10 @@ export default function EscanearFactura({ entrada, setEntrada }) {
       return;
     }
     setLeida(null);
-    setEstado({ tipo: 'muted', mensaje: 'Leyendo la factura… puede tardar unos segundos.' });
+    setEstado({ tipo: 'muted', mensaje: 'Leyendo la factura… puede tardar hasta un minuto.' });
     try {
-      const preparados = await Promise.all(archivos.map(prepararArchivo));
+      const presupuesto = Math.floor(MAX_BASE64 / archivos.length);
+      const preparados = await Promise.all(archivos.map(a => prepararArchivo(a, presupuesto)));
       const resp = await apiFetch('/api/analizar-factura', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -120,6 +132,9 @@ export default function EscanearFactura({ entrada, setEntrada }) {
           Subir foto o PDF
         </button>
         <span className="text-xs text-brand-muted">La IA lee los kWh y el historial; usted revisa antes de usarlos.</span>
+        <span className="basis-full text-xs text-brand-muted">
+          📸 Para que lea a la primera: que la factura llene la pantalla, derecha, con buena luz y sin sombras. Si es tirilla larga, enfoque la parte de consumos y liquidación.
+        </span>
         <input ref={camaraRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="factura-camara" onChange={e => analizar(e.target.files)} />
         <input ref={archivoRef} type="file" accept="image/*,application/pdf" multiple className="hidden" data-testid="factura-archivo" onChange={e => analizar(e.target.files)} />
       </div>
