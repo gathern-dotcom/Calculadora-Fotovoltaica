@@ -17,7 +17,7 @@ const RAPIDOS = ['Bombillo LED', 'Televisor LED (32"–43")', 'Nevera / refriger
 
 const esTipico = e => e.tipicoW != null && Number(e.power) === Number(e.tipicoW);
 
-export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus, ingenieria }) {
+export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus, ingenieria, viabilidadEn }) {
   const [aiText, setAiText] = useState('');
   const [aiStatus, setAiStatus] = useState(null);
   const [tipicoSel, setTipicoSel] = useState('');
@@ -321,10 +321,17 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
       )}
 
       {/* ===== PROPUESTA ===== */}
-      <RevisionIngenieria ingenieria={ingenieria} kitActual={kitCotizado} />
+      <RevisionIngenieria ingenieria={ingenieria} kitActual={kitCotizado} viabilidadEn={viabilidadEn} />
 
       <section ref={propuestaRef} id="propuesta" className="card border-2 border-brand-blue/30 space-y-4 scroll-mt-20">
-        <h2 className="section-title">Propuesta para el cliente</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="section-title m-0">Propuesta para el cliente</h2>
+          {ingenieria?.estado === 'aprobado' ? (
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-800" data-testid="sello-propuesta">✓ Validada por Ingeniería</span>
+          ) : (
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900" data-testid="sello-propuesta">Preliminar · sujeta a validación de Ingeniería</span>
+          )}
+        </div>
 
         {sinConsumo ? (
           <p className="text-sm text-brand-muted m-0">Escriba el consumo de la factura (paso 2) o agregue los equipos (paso 3) para ver la propuesta.</p>

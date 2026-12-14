@@ -112,6 +112,31 @@ Son las reglas de la dimensionadora anterior:
 - Cada equipo del catálogo técnico se vincula con su **código de precio**. Las baterías de 48 V quedaron vinculadas por capacidad aproximada: confirmar cuál es cuál.
 - Se agrega el panel **LUXEN 590 W** (kits 02 y 06) con los datos eléctricos del 585 W mientras llega su ficha.
 
+## Fase 4.3 — Dimensionamiento previo, bandeja y validación obligatoria (migración 008)
+
+### Flujo
+1. El asesor cotiza. La propuesta muestra **"Preliminar · sujeta a validación de Ingeniería"**. Puede enviarla al cliente, y la tarjeta PNG y el WhatsApp también dicen que es preliminar.
+2. El asesor **solicita la viabilidad**. El proyecto entra a la **📥 Bandeja de Ingeniería**, arriba de la pestaña Ingeniería a la medida, y llega el aviso de Telegram de siempre. El asesor ve "Pendiente de validación".
+3. Ingeniería abre el proyecto desde la bandeja y encuentra el **dimensionamiento previo completo**: equipos, strings, baterías, **estructura, cable y caja combinadora**, con costos. Ajusta lo necesario con la visita de campo y aprueba.
+4. Con la aprobación, la propuesta pasa a **"✓ Validada por Ingeniería"**. La tarjeta y el WhatsApp lo dicen y muestran los equipos finales.
+5. **Un proyecto del cotizador 2027 no se puede marcar "Ganado" sin aprobación.** El CRM lo avisa, y la base de datos lo bloquea aunque alguien se salte la pantalla (trigger `proyectos_zexigir_ingenieria`, que corre después de `proteger_ingenieria`). Los proyectos anteriores no cambian.
+
+### Materiales preliminares (`lib/materiales.js`)
+
+| Material | Regla |
+|---|---|
+| Filas | Paneles en vertical, en filas parejas de máximo 8 (editable) |
+| Rieles | 2 líneas por fila. Largo = paneles × ancho + 20 mm entre paneles + 100 mm. Riel de 2.400 mm (FO354); empalmes = piezas − 1 por línea (FO355) |
+| Anclaje | Hanger wood para vigas de madera (FO359) o hanger bolt para estructura metálica (FO360), cada 1.200 mm (editable) + 1 por línea |
+| Clamps | 4 end clamps por fila (FO356) y 2 mid clamps por cada unión de paneles (FO357) |
+| Tierra | 1 clip por panel (FO361) |
+| Cable | 6 m por panel, la mitad rojo y la mitad negro, de 6 mm (FO372/FO373). Es la regla anterior |
+| Caja combinadora | FOC: "N a 1" con N = strings en paralelo. Sosen: "N a N" con N = MPPT usados, o "2 a 1" por MPPT con dos strings. Es la regla anterior y coincide en sus 10 kits |
+
+- **Estructura adicional** (cuando hay que construirla): queda como nota y se cotiza aparte.
+- **Pendiente:** breakers, DPS, tubería, canaleta y mano de obra, que aún no están en la lista de precios.
+- **Lo que ve el asesor:** la línea de estructura (filas y anclaje) y la estructura adicional, sin precios.
+
 ## Próximas etapas
 
 1. **Cableado y protecciones:** calibre por caída de tensión, fusibles de string, breakers DC/AC, DPS y caja combinadora.

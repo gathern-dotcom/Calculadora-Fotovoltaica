@@ -77,6 +77,13 @@ export default function ProyectosTab({
 
   // Actualizar campo de seguimiento en Supabase
   const handleUpdateFollowup = async (id, campos) => {
+    // Un proyecto del cotizador 2027 solo se gana con el diseño aprobado por Ingeniería (la BD también lo exige)
+    const p = (proyectos || []).find(x => x.id === id);
+    if (campos.estado === 'ganado' && p?.motor === 'v5' && p?.parametros?.ingenieria?.estado !== 'aprobado') {
+      alert('Ingeniería debe aprobar el diseño antes de marcar este proyecto como ganado. Solicite la viabilidad si aún no lo ha hecho.');
+      if (onRefresh) onRefresh();
+      return;
+    }
     try {
       const { error } = await supabase.from('proyectos').update(campos).eq('id', id);
       if (error) throw error;
