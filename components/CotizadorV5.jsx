@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
-import { SERVICIOS, TIPO_AISLADO, TIPO_HIBRIDO, equipoV5, pasosDescuento, precioOferta, resumenEquipos } from '../lib/motor-v5';
+import { SERVICIOS, TIPO_AISLADO, TIPO_HIBRIDO, equipoV5, pasosDescuento, precioOferta, resumenEquipos, avisoSosen220, sosenSin220 } from '../lib/motor-v5';
 import { EQUIPOS_TIPICOS, MOTORES_HP, buscarTipico, equipoDesdeTipico, wattsDeHp } from '../lib/equipos-tipicos';
 import { ahorroMensual } from '../lib/factura';
 import EscanearFactura from './EscanearFactura';
@@ -370,6 +370,9 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
               <p className="text-[13px] bg-red-50 text-brand-danger rounded-lg px-3 py-2 mt-4 mb-0 font-semibold">
                 El kit elegido se queda corto: el mínimo para este cliente es {r.kits[iTec - 1]?.nombre_completo}.
               </p>
+            )}
+            {kitCotizado && kitCotizado.codigo !== r.kit?.codigo && sosenSin220(kitCotizado, entrada) && (
+              <p className="text-[13px] bg-red-50 text-brand-danger rounded-lg px-3 py-2 mt-4 mb-0 font-semibold" data-testid="aviso-sosen-220">{avisoSosen220(kitCotizado)}</p>
             )}
             {kitCotizado && kitDisponible && kitCotizado.estado !== 'Aprobado' && (
               <p className="text-[13px] bg-amber-50 text-amber-900 rounded-lg px-3 py-2 mt-4 mb-0">Precio de este kit {kitCotizado.estado.toLowerCase()}: no lo dé en firme hasta que la Dirección lo publique.</p>
