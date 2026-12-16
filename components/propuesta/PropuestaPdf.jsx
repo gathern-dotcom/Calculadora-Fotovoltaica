@@ -3,6 +3,8 @@
 // colores e imágenes. Los campos variables salen de lib/propuesta.js.
 import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer';
 
+// Colores y medidas del borrador D02-V2-2026 (Century Gothic; en el PDF, URW Gothic,
+// el clon libre de las mismas proporciones)
 const C = {
   azul: '#1F3B5C',
   azulMedio: '#2A5D94',
@@ -11,9 +13,9 @@ const C = {
   fondoAzul: '#EAF1F8',
   fondoNaranja: '#FDF0E3',
   texto: '#000000',
-  gris: '#5A6472',
-  linea: '#C9D3DF'
+  linea: '#C9D6E3'
 };
+const FUENTE = 'URW Gothic';
 
 let registrada = false;
 let BASE = '';
@@ -21,64 +23,72 @@ let BASE = '';
 export function registrarFuentes(base) {
   BASE = base;
   if (registrada) return;
+  const f = n => `${base}/fonts/${n}.ttf`;
   Font.register({
-    family: 'Jost',
+    family: FUENTE,
     fonts: [
-      { src: `${base}/fonts/jost-400.woff`, fontWeight: 400 },
-      { src: `${base}/fonts/jost-400-italic.woff`, fontWeight: 400, fontStyle: 'italic' },
-      { src: `${base}/fonts/jost-500.woff`, fontWeight: 500 },
-      { src: `${base}/fonts/jost-600.woff`, fontWeight: 600 },
-      { src: `${base}/fonts/jost-700.woff`, fontWeight: 700 }
+      { src: f('URWGothic-Book'), fontWeight: 400 },
+      { src: f('URWGothic-Book'), fontWeight: 500 },
+      { src: f('URWGothic-BookOblique'), fontWeight: 400, fontStyle: 'italic' },
+      { src: f('URWGothic-Demi'), fontWeight: 600 },
+      { src: f('URWGothic-Demi'), fontWeight: 700 },
+      { src: f('URWGothic-DemiOblique'), fontWeight: 700, fontStyle: 'italic' }
     ]
   });
   Font.registerHyphenationCallback(palabra => [palabra]);
   registrada = true;
 }
 
+// Número de página: lo estampa numerarPaginas() después de generar (ver numerar.js),
+// porque el número dinámico de la librería borra el pie y desordena la paginación.
+const celda = { paddingVertical: 3.5, paddingHorizontal: 5.5 };
 const s = StyleSheet.create({
-  pagina: { fontFamily: 'Jost', fontSize: 8.8, color: C.texto, paddingTop: 76, paddingBottom: 62, paddingHorizontal: 54, lineHeight: 1.3 },
-  encabezado: { position: 'absolute', top: 22, left: 54, right: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  logo: { width: 62, height: 34.6 },
-  encDerecha: { alignItems: 'flex-end', marginTop: 6 },
-  encEtiqueta: { fontSize: 7, fontWeight: 700, color: C.naranja, letterSpacing: 1.4 },
+  pagina: { fontFamily: FUENTE, fontSize: 9.5, color: C.texto, paddingTop: 80, paddingBottom: 65, paddingHorizontal: 54, lineHeight: 1.3 },
+  encabezado: { position: 'absolute', top: 25, left: 54, right: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  logo: { width: 81, height: 45 },
+  encDerecha: { alignItems: 'flex-end', marginTop: 8 },
+  encEtiqueta: { fontSize: 7.5, fontWeight: 700, color: C.naranja, letterSpacing: 1 },
   encCliente: { fontSize: 7.5, color: C.azul, marginTop: 1 },
-  pie: { position: 'absolute', bottom: 20, left: 54, right: 54, alignItems: 'center' },
-  pieTexto: { fontSize: 6.5, color: C.gris, textAlign: 'center' },
-  piePagina: { fontSize: 6.5, color: C.naranja, marginTop: 2 },
-  ceja: { fontSize: 7.5, fontWeight: 700, color: C.naranja, letterSpacing: 1.6, marginBottom: 1 },
-  titulo: { fontSize: 14, fontWeight: 700, color: C.azul, marginBottom: 5, lineHeight: 1.2 },
-  tituloPortada: { fontSize: 21, fontWeight: 700, color: C.azul, lineHeight: 1.2 },
-  subPortada: { fontSize: 10.5, color: C.naranja, fontWeight: 500, marginTop: 4, marginBottom: 8 },
+  pie: { position: 'absolute', bottom: 31, left: 54, right: 54, alignItems: 'center' },
+  pieTexto: { fontSize: 7, color: C.azul, textAlign: 'center' },
+  ceja: { fontSize: 8, fontWeight: 700, color: C.naranja, letterSpacing: 2, marginBottom: 1 },
+  cejaPortada: { fontSize: 9, fontWeight: 700, color: C.naranja, letterSpacing: 3, marginBottom: 2 },
+  titulo: { fontSize: 15, fontWeight: 700, color: C.azul, marginBottom: 6, lineHeight: 1.2 },
+  subtitulo: { fontSize: 10.5, fontWeight: 700, color: C.azulMedio, marginBottom: 5, lineHeight: 1.2 },
+  tituloPortada: { fontSize: 22, fontWeight: 700, color: C.azul, lineHeight: 1.15 },
+  subPortada: { fontSize: 11, color: C.azulMedio, marginTop: 4, marginBottom: 8 },
   parrafo: { marginBottom: 5, textAlign: 'justify' },
-  nota: { fontSize: 7.3, fontStyle: 'italic', color: C.gris, textAlign: 'justify', marginTop: 4, marginBottom: 6 },
+  nota: { fontSize: 8, fontStyle: 'italic', textAlign: 'justify', marginTop: 4, marginBottom: 5 },
   negrita: { fontWeight: 700 },
-  bloque: { marginTop: 11 },
-  imagenCaja: { position: 'relative', marginBottom: 10 },
+  linea: {},
+  bloque: { marginTop: 12 },
+  imagenCaja: { position: 'relative', marginBottom: 10, alignSelf: 'center' },
   etiquetaImagen: { position: 'absolute', right: 6, bottom: 6, backgroundColor: 'rgba(0,0,0,0.55)', color: '#FFFFFF', fontSize: 6.5, paddingVertical: 2, paddingHorizontal: 5 },
-  kpis: { flexDirection: 'row', marginTop: 2, marginBottom: 12 },
-  kpi: { flex: 1, backgroundColor: C.fondoNaranja, paddingVertical: 6, paddingHorizontal: 6, marginRight: 4, alignItems: 'center' },
-  kpiEtiqueta: { fontSize: 6.3, fontWeight: 700, color: C.naranja, letterSpacing: 0.8, textAlign: 'center' },
-  kpiValor: { fontSize: 12.5, fontWeight: 700, color: C.azul, marginTop: 2, textAlign: 'center' },
-  tabla: { borderWidth: 0.6, borderColor: C.linea },
-  fila: { flexDirection: 'row', borderBottomWidth: 0.6, borderBottomColor: C.linea },
-  celdaEtiqueta: { width: '36%', backgroundColor: C.fondoAzul, padding: 3.6, fontWeight: 700, color: C.azul },
-  celda: { flex: 1, padding: 3.6 },
-  pad: { padding: 3.6 },
+  kpis: { flexDirection: 'row', marginTop: 4, marginBottom: 12 },
+  kpi: { flex: 1, backgroundColor: C.fondoNaranja, paddingVertical: 6, paddingHorizontal: 4, marginRight: 4, alignItems: 'center' },
+  kpiEtiqueta: { fontSize: 7, fontWeight: 700, color: C.naranja, letterSpacing: 1, textAlign: 'center' },
+  kpiValor: { fontSize: 13, fontWeight: 700, color: C.azul, marginTop: 2, textAlign: 'center' },
+  tabla: { borderTopWidth: 0.5, borderLeftWidth: 0.5, borderColor: C.linea },
+  fila: { flexDirection: 'row' },
+  celdaEtiqueta: { ...celda, width: '31.75%', backgroundColor: C.fondoAzul, fontWeight: 700, color: C.azul, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea },
+  celda: { ...celda, flex: 1, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea },
+  pad: { ...celda, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea },
   cabecera: { flexDirection: 'row', backgroundColor: C.azul },
-  cabTexto: { color: '#FFFFFF', fontWeight: 700, padding: 3.8, fontSize: 8 },
+  cabTexto: { ...celda, color: '#FFFFFF', fontWeight: 700, fontSize: 8.5, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap' },
-  beneficio: { width: '33.33%', paddingRight: 8, marginBottom: 8 },
-  numero: { fontSize: 14, fontWeight: 700, color: C.naranja, lineHeight: 1.15, marginBottom: 1 },
+  beneficio: { width: '33.33%', paddingRight: 10, marginBottom: 8 },
+  numero: { fontSize: 14, fontWeight: 700, color: C.naranjaClaro, lineHeight: 1.15, marginBottom: 1 },
   beneficioTitulo: { fontWeight: 700, color: C.azul, marginBottom: 1 },
+  textoChico: { fontSize: 8.5 },
   etapa: { flex: 1, backgroundColor: C.fondoAzul, padding: 6, marginRight: 4 },
-  etapaNum: { fontSize: 6.5, fontWeight: 700, color: C.naranja, letterSpacing: 1 },
-  caja: { backgroundColor: C.fondoNaranja, borderLeftWidth: 3, borderLeftColor: C.naranja, padding: 8, marginTop: 6 },
+  etapaNum: { fontSize: 7, fontWeight: 700, color: C.naranja, letterSpacing: 1 },
+  caja: { backgroundColor: C.fondoNaranja, paddingVertical: 7, paddingHorizontal: 8, marginTop: 6 },
   cajaTitulo: { fontWeight: 700, color: C.azul, marginBottom: 3 },
-  lista: { marginBottom: 6 },
+  lista: { marginBottom: 5 },
   item: { flexDirection: 'row', marginBottom: 2.5 },
-  vineta: { width: 12 },
-  opcion: { fontSize: 10, fontWeight: 700, color: C.azul, marginTop: 7, marginBottom: 3 },
-  opcionNum: { color: C.naranja }
+  vineta: { width: 13 },
+  opcion: { fontSize: 11, fontWeight: 700, color: C.azul, marginTop: 8, marginBottom: 3 },
+  opcionNum: { fontSize: 9, color: C.naranja, letterSpacing: 1 }
 });
 
 function Encabezado({ cliente }) {
@@ -98,19 +108,27 @@ function Pie() {
     <View style={s.pie} fixed>
       <Text style={s.pieTexto}>Sinergy Soluciones Integrales S.A.S. · NIT 900.103.793-1 · Calle 4 N.° 2-28, Pitalito (Huila)</Text>
       <Text style={s.pieTexto}>Línea de atención y WhatsApp 320 423 0843 · reclamacionesyrequerimientos@sinergy.com.co · sinergy.com.co</Text>
-      <Text style={s.piePagina} render={({ pageNumber, totalPages }) => `D02-V2-2026 · Página ${pageNumber} de ${totalPages}`} />
     </View>
   );
 }
 
-const Ceja = ({ children }) => <Text style={s.ceja} minPresenceAhead={60}>{children}</Text>;
-const Titulo = ({ children }) => <Text style={s.titulo} minPresenceAhead={50}>{children}</Text>;
+const Ceja = ({ children }) => <Text style={s.ceja}>{children}</Text>;
+const Titulo = ({ children }) => <Text style={s.titulo}>{children}</Text>;
+// Etiqueta + título de sección: nunca quedan solos al pie de una página
+// (viajan juntos con el primer bloque de la sección, si se pasa como hijo)
+const Seccion = ({ ceja, titulo, children }) => (
+  <View wrap={false}>
+    <Ceja>{ceja}</Ceja>
+    <Titulo>{titulo}</Titulo>
+    {children}
+  </View>
+);
 const B = ({ children }) => <Text style={s.negrita}>{children}</Text>;
 
-function Imagen({ src, alto }) {
+function Imagen({ src, ancho, alto }) {
   return (
-    <View style={s.imagenCaja} wrap={false}>
-      <Image src={src} style={{ width: '100%', height: alto, objectFit: 'cover' }} />
+    <View style={[s.imagenCaja, { width: ancho }]} wrap={false}>
+      <Image src={src} style={{ width: ancho, height: alto, objectFit: 'cover' }} />
       <Text style={s.etiquetaImagen}>Imagen ilustrativa</Text>
     </View>
   );
@@ -125,18 +143,21 @@ function FilaDato({ etiqueta, children }) {
   );
 }
 
+// ✓ naranja como en el borrador (dibujado: el signo no está en la fuente)
 function Check() {
   return (
     <Svg width={8} height={8} viewBox="0 0 24 24" style={{ marginTop: 2.5 }}>
-      <Path d="M3 12.5l6 6L21 6" stroke="#2E7D32" strokeWidth={3.4} fill="none" />
+      <Path d="M3 12.5l6 6L21 6" stroke={C.naranja} strokeWidth={3.6} fill="none" />
     </Svg>
   );
 }
 
-function Item({ marca, children }) {
+function Item({ marca, children, tam }) {
   return (
-    <View style={s.item} wrap={false}>
-      <View style={s.vineta}>{marca === 'check' ? <Check /> : <Text style={{ color: C.naranja, fontWeight: 700 }}>{marca}</Text>}</View>
+    <View style={[s.item, tam ? { fontSize: tam } : {}]} wrap={false}>
+      <View style={s.vineta}>
+        {marca === 'check' ? <Check /> : <Text style={{ color: marca === '•' ? C.azulMedio : C.azul, fontWeight: 700 }}>{marca}</Text>}
+      </View>
       <Text style={{ flex: 1 }}>{children}</Text>
     </View>
   );
@@ -144,7 +165,7 @@ function Item({ marca, children }) {
 
 function TablaOpcion({ filas }) {
   return (
-    <View style={s.tabla}>
+    <View style={[s.tabla, s.textoChico]}>
       {filas.map(([k, v]) => (
         <FilaDato key={k} etiqueta={k}>{v}</FilaDato>
       ))}
@@ -198,10 +219,10 @@ export default function PropuestaPdf({ d }) {
         <Pie />
 
         {/* ---------- Portada ---------- */}
-        <Ceja>PROPUESTA COMERCIAL</Ceja>
+        <Text style={s.cejaPortada}>PROPUESTA COMERCIAL</Text>
         <Text style={s.tituloPortada}>Sistema solar fotovoltaico aislado con almacenamiento</Text>
         <Text style={s.subPortada}>{d.solucion} · {d.predio}</Text>
-        <Imagen src={`${BASE}/propuesta/portada.jpg`} alto={205} />
+        <Imagen src={`${BASE}/propuesta/portada.jpg`} ancho={504} alto={283} />
         <View style={s.kpis} wrap={false}>
           {[
             ['POTENCIA INSTALADA', `${d.kwpTexto} kWp`],
@@ -241,27 +262,25 @@ export default function PropuestaPdf({ d }) {
           <Text style={s.parrafo}>
             Sinergy lleva casi dos décadas prestando servicios de conectividad en la región y hoy pone esa experiencia técnica al servicio de la energía solar: diseñamos, instalamos y respondemos con equipo técnico propio.
           </Text>
-          <Text>Cordialmente,</Text>
+          <Text style={s.linea}>Cordialmente,</Text>
           <Text style={[s.negrita, { marginTop: 2 }]}>Sinergy Soluciones Integrales S.A.S.</Text>
         </View>
 
         <View style={s.bloque}>
-          <Ceja>BENEFICIOS</Ceja>
-          <Titulo>Lo que gana con su sistema solar</Titulo>
+          <Seccion ceja="BENEFICIOS" titulo="Lo que gana con su sistema solar" />
           <View style={s.rejilla}>
             {beneficios.map(([t, x], i) => (
               <View key={t} style={s.beneficio} wrap={false}>
                 <Text style={s.numero}>{String(i + 1).padStart(2, '0')}</Text>
                 <Text style={s.beneficioTitulo}>{t}</Text>
-                <Text>{x}</Text>
+                <Text style={s.textoChico}>{x}</Text>
               </View>
             ))}
           </View>
         </View>
 
         <View style={s.bloque} wrap={false}>
-          <Ceja>FUNCIONAMIENTO</Ceja>
-          <Titulo>¿Cómo funciona el sistema?</Titulo>
+          <Seccion ceja="FUNCIONAMIENTO" titulo="¿Cómo funciona el sistema?" />
           <Text style={s.parrafo}>
             El sistema produce, transforma, almacena y entrega energía al {d.tipoPredio}, dentro de la capacidad para la que fue dimensionado. Funciona en cuatro etapas:
           </Text>
@@ -275,7 +294,7 @@ export default function PropuestaPdf({ d }) {
               <View key={t} style={[s.etapa, i === 3 ? { marginRight: 0 } : {}]}>
                 <Text style={s.etapaNum}>ETAPA {i + 1}</Text>
                 <Text style={s.beneficioTitulo}>{t}</Text>
-                <Text style={{ fontSize: 8.2 }}>{x}</Text>
+                <Text style={s.textoChico}>{x}</Text>
               </View>
             ))}
           </View>
@@ -283,8 +302,7 @@ export default function PropuestaPdf({ d }) {
 
         {/* ---------- Estudio previo ---------- */}
         <View break>
-          <Ceja>ESTUDIO PREVIO</Ceja>
-          <Titulo>Su consumo, medido antes de diseñar</Titulo>
+          <Seccion ceja="ESTUDIO PREVIO" titulo="Su consumo, medido antes de diseñar" />
           <Text style={s.parrafo}>
             Estas cifras provienen del diagnóstico realizado en su predio y registrado en el Formulario de Solicitud y Estudio Previo (Doc. 01). Son la base del dimensionamiento propuesto.
           </Text>
@@ -302,7 +320,7 @@ export default function PropuestaPdf({ d }) {
               ['Capacidad de almacenamiento', d.capacidadTexto],
               ['Área requerida para los paneles', `Aproximadamente ${d.areaTexto} metros cuadrados`]
             ].map(([k, v], i) => (
-              <View key={k} style={[s.fila, i % 2 ? { backgroundColor: '#F6F9FC' } : {}]} wrap={false}>
+              <View key={k} style={s.fila} wrap={false}>
                 <Text style={[s.pad, { width: '55%' }]}>{k}</Text>
                 <Text style={s.celda}>{v}</Text>
               </View>
@@ -325,8 +343,7 @@ export default function PropuestaPdf({ d }) {
 
         <View style={s.bloque}>
           <View wrap={false}>
-            <Ceja>EQUIPOS Y GARANTÍAS</Ceja>
-            <Titulo>Lo que se instala en su predio</Titulo>
+            <Seccion ceja="EQUIPOS Y GARANTÍAS" titulo="Lo que se instala en su predio" />
           </View>
           <View style={s.tabla}>
             <View style={s.cabecera}>
@@ -352,9 +369,8 @@ export default function PropuestaPdf({ d }) {
         {/* ---------- Alcance ---------- */}
         <View style={s.bloque}>
           <View wrap={false}>
-            <Imagen src={`${BASE}/propuesta/equipos.jpg`} alto={140} />
-            <Ceja>ALCANCE</Ceja>
-            <Titulo>Qué incluye y qué no incluye el precio</Titulo>
+            <Imagen src={`${BASE}/propuesta/equipos.jpg`} ancho={345} alto={162} />
+            <Seccion ceja="ALCANCE" titulo="Qué incluye y qué no incluye el precio" />
             <Text style={s.parrafo}>A continuación precisamos qué asume Sinergy y qué queda a cargo del cliente, para evitar sobrecostos inesperados y discusiones posteriores.</Text>
           </View>
           <View style={s.tabla} wrap={false}>
@@ -363,7 +379,7 @@ export default function PropuestaPdf({ d }) {
               <Text style={[s.cabTexto, { width: '50%' }]}>A cargo del cliente, si se requiere</Text>
             </View>
             <View style={{ flexDirection: 'row' }}>
-              <View style={{ width: '50%', padding: 6, borderRightWidth: 0.6, borderRightColor: C.linea }}>
+              <View style={{ width: '50%', paddingVertical: 5, paddingHorizontal: 5.5, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea }}>
                 {[
                   'Paneles solares, inversor y baterías descritos en esta propuesta.',
                   'Estructura de montaje en aluminio para la cubierta.',
@@ -371,9 +387,9 @@ export default function PropuestaPdf({ d }) {
                   'Caja combinadora y protecciones eléctricas DC y AC.',
                   'Mano de obra de instalación, conexión al tablero del predio, puesta en marcha y pruebas.',
                   'Capacitación de uso y entrega del Acta de Entrega y Puesta en Funcionamiento.'
-                ].map(t => <Item key={t} marca="check">{t}</Item>)}
+                ].map(t => <Item key={t} marca="check" tam={9}>{t}</Item>)}
               </View>
-              <View style={{ width: '50%', padding: 6 }}>
+              <View style={{ width: '50%', paddingVertical: 5, paddingHorizontal: 5.5, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: C.linea }}>
                 {[
                   'Refuerzos de techos o cubiertas que necesiten mayor capacidad de soporte.',
                   'Adecuaciones de la red eléctrica interna del predio.',
@@ -381,7 +397,7 @@ export default function PropuestaPdf({ d }) {
                   'Punto de internet para el monitoreo remoto del inversor, si lo desea.',
                   'Obra civil y permisos de propiedad horizontal o de terceros.',
                   'Limpieza periódica de los paneles y mantenimientos posteriores no cubiertos por garantía.'
-                ].map(t => <Item key={t} marca="•">{t}</Item>)}
+                ].map(t => <Item key={t} marca="•" tam={9}>{t}</Item>)}
               </View>
             </View>
           </View>
@@ -391,25 +407,29 @@ export default function PropuestaPdf({ d }) {
         </View>
 
         <View style={s.bloque}>
-          <Ceja>CONSIDERACIONES TÉCNICAS</Ceja>
-          <Titulo>Lo que debe saber sobre el sistema</Titulo>
-          {[
+          {(() => {
+            const cons = [
             ['Tipo de sistema.', ' Es un sistema aislado con almacenamiento: opera de forma independiente de la red eléctrica y no entrega excedentes a ella, por lo que no requiere trámite de conexión ante el operador de red. Si el predio cuenta con red, esta puede mantenerse como respaldo, según la configuración que quede definida en la Orden de Servicio.'],
             ['Capacidad diseñada.', ' El sistema atiende los consumos y equipos informados en el estudio previo. Conectar equipos no informados o aumentar el consumo puede agotar las baterías antes de lo previsto o superar la capacidad del inversor; cualquier equipo adicional o ampliación se evalúa técnicamente antes de conectarlo.'],
             ['Respaldo y días nublados.', ' La autonomía depende de la energía almacenada y del consumo en cada momento. Varios días seguidos de baja radiación reducen la energía disponible.'],
             ['Vida útil.', ' Los paneles tienen una vida útil de 25 años o más; al cumplirlos conservan alrededor del 80 % de su capacidad, según la garantía de rendimiento del fabricante.'],
             ['Mantenimiento.', ' La limpieza periódica de los paneles corresponde al cliente; en la capacitación le indicamos cómo y con qué frecuencia hacerla. El mantenimiento preventivo posterior a la entrega no está incluido en el precio y puede contratarse con Sinergy.']
-          ].map(([t, x], i) => (
-            <Item key={t} marca={`${i + 1}.`}><B>{t}</B>{x}</Item>
-          ))}
+          ];
+            const it = ([t, x], i) => <Item key={t} marca={`${i + 1}.`}><B>{t}</B>{x}</Item>;
+            return (
+              <>
+                <Seccion ceja="CONSIDERACIONES TÉCNICAS" titulo="Lo que debe saber sobre el sistema">{it(cons[0], 0)}</Seccion>
+                {cons.slice(1).map((c, i) => it(c, i + 1))}
+              </>
+            );
+          })()}
         </View>
 
         {/* ---------- Propuesta económica ---------- */}
         <View style={s.bloque}>
           <View wrap={false}>
-            <Imagen src={`${BASE}/propuesta/instalacion.jpg`} alto={140} />
-            <Ceja>PROPUESTA ECONÓMICA</Ceja>
-            <Titulo>Su inversión</Titulo>
+            <Imagen src={`${BASE}/propuesta/instalacion.jpg`} ancho={292} alto={195} />
+            <Seccion ceja="PROPUESTA ECONÓMICA" titulo="Su inversión" />
           </View>
           <View style={s.tabla} wrap={false}>
             <View style={s.cabecera}>
@@ -421,12 +441,12 @@ export default function PropuestaPdf({ d }) {
               <View key={e.texto} style={s.fila}>
                 <Text style={[s.pad, { width: '62%' }]}>{e.texto}</Text>
                 <Text style={[s.pad, { width: '13%', textAlign: 'center' }]}>{e.cant}</Text>
-                <Text style={[s.pad, { width: '25%', textAlign: 'right', color: C.gris }]}>Incluido</Text>
+                <Text style={[s.pad, { width: '25%', textAlign: 'right', color: '#5A6472' }]}>Incluido</Text>
               </View>
             ))}
             <View style={[s.fila, { backgroundColor: C.azul, borderBottomWidth: 0 }]}>
               <Text style={[s.cabTexto, { width: '75%', fontSize: 9.5 }]}>VALOR TOTAL DEL SISTEMA, IVA INCLUIDO</Text>
-              <Text style={[s.cabTexto, { width: '25%', textAlign: 'right', fontSize: 10.5 }]}>{d.valorTexto}</Text>
+              <Text style={[s.cabTexto, { width: '25%', textAlign: 'right', fontSize: 11 }]}>{d.valorTexto}</Text>
             </View>
           </View>
           <Text style={[s.parrafo, { marginTop: 5 }]}>
@@ -441,10 +461,10 @@ export default function PropuestaPdf({ d }) {
         </View>
 
         <View style={s.bloque}>
-          <Ceja>FORMAS DE PAGO</Ceja>
-          <Titulo>Tres maneras de pagar</Titulo>
           <View wrap={false}>
-            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 1 </Text>Pago de contado</Text>
+            <Ceja>FORMAS DE PAGO</Ceja>
+            <Titulo>Tres maneras de pagar</Titulo>
+            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 1   </Text>Pago de contado</Text>
             <TablaOpcion filas={[
               ['Cómo funciona', 'Paga el 100 % del valor al firmar la Orden de Servicio.'],
               ['Cuándo se instala', 'Confirmado el pago, se programa la instalación según la sección siguiente.'],
@@ -452,7 +472,7 @@ export default function PropuestaPdf({ d }) {
             ]} />
           </View>
           <View wrap={false}>
-            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 2 </Text>Abono inicial y cuotas antes de la instalación</Text>
+            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 2   </Text>Abono inicial y cuotas antes de la instalación</Text>
             <TablaOpcion filas={[
               ['Cómo funciona', 'Paga un abono inicial al firmar la Orden de Servicio y el saldo en cuotas fijas, sin intereses, en el número y las fechas que se acuerden en la Orden de Servicio.'],
               ['Precio', 'El mismo. No hay intereses porque el sistema se paga antes de instalarse.'],
@@ -460,7 +480,7 @@ export default function PropuestaPdf({ d }) {
             ]} />
           </View>
           <View wrap={false}>
-            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 3 </Text>Financiación directa Sinergy</Text>
+            <Text style={s.opcion}><Text style={s.opcionNum}>OPCIÓN 3   </Text>Financiación directa Sinergy</Text>
             <TablaOpcion filas={[
               ['Cómo funciona', 'Paga como mínimo el 50 % del valor al firmar la Orden de Servicio y Sinergy le financia el saldo, hasta el 50 %, sin intermediación de entidades financieras y previo estudio y aprobación de crédito.'],
               ['Tasa de interés', 'La vigente al momento del estudio de crédito, que le será informada previamente, sin superar en ningún caso la tasa máxima legal vigente.'],
@@ -472,11 +492,11 @@ export default function PropuestaPdf({ d }) {
         </View>
 
         <View style={s.bloque}>
-          <Ceja>EN CASO DE ACEPTACIÓN</Ceja>
-          <Titulo>Programación de la instalación según sus pagos</Titulo>
-          <Text style={s.parrafo}>
-            Si decide aceptar esta propuesta, el asesor comercial confirma la disponibilidad de los equipos en inventario y agenda la visita técnica de verificación. La fecha de instalación se fija en la Orden de Servicio y depende de la forma de pago elegida:
-          </Text>
+          <Seccion ceja="EN CASO DE ACEPTACIÓN" titulo="Programación de la instalación según sus pagos">
+            <Text style={s.parrafo}>
+              Si decide aceptar esta propuesta, el asesor comercial confirma la disponibilidad de los equipos en inventario y agenda la visita técnica de verificación. La fecha de instalación se fija en la Orden de Servicio y depende de la forma de pago elegida:
+            </Text>
+          </Seccion>
           <View style={s.lista}>
             <Item marca="•"><B>Opción 1:</B> desde la confirmación del pago total.</Item>
             <Item marca="•"><B>Opción 2:</B> desde la confirmación del pago de la última cuota.</Item>
@@ -488,16 +508,17 @@ export default function PropuestaPdf({ d }) {
         </View>
 
         <View style={s.bloque}>
-          <Ceja>CONDICIONES DE LA PROPUESTA</Ceja>
-          <Titulo>Lo que rige su negocio</Titulo>
-          {condiciones.map((c, i) => (
-            <Item key={i} marca={`${i + 1}.`}>{c}</Item>
+          <Seccion ceja="CONDICIONES DE LA PROPUESTA" titulo="Lo que rige su negocio">
+            <Item marca="1.">{condiciones[0]}</Item>
+          </Seccion>
+          {condiciones.slice(1).map((c, i) => (
+            <Item key={i} marca={`${i + 2}.`}>{c}</Item>
           ))}
         </View>
 
         {/* ---------- Documentos ---------- */}
         <View break>
-          <Titulo>Documentos que formalizan el negocio</Titulo>
+          <Text style={s.subtitulo}>Documentos que formalizan el negocio</Text>
           <Text style={s.parrafo}>
             Todos hacen parte de un mismo sistema contractual y se interpretan en conjunto. La instalación inicia una vez se realice el pago pactado y se cumplan las condiciones previas señaladas en la Orden de Servicio.
           </Text>
@@ -517,10 +538,10 @@ export default function PropuestaPdf({ d }) {
               ['Doc. 06 · Acta de Entrega y Puesta en Funcionamiento.', ' Constancia de la instalación, las pruebas y la capacitación. Desde su firma corren las garantías.', 'Al terminar la instalación', 'Cliente y Sinergy'],
               ['Doc. 07 y Doc. 08 · Anexo de Financiación, Pagaré y Carta de Instrucciones.', ' Solo con financiación directa: valor financiado, cuotas, tasa y respaldo del crédito.', 'Solo con financiación', 'Cliente y, si se exige, codeudor']
             ].map(([t, x, cuando, quien], i) => (
-              <View key={t} style={[s.fila, i % 2 ? { backgroundColor: '#F6F9FC' } : {}]} wrap={false}>
-                <Text style={[s.pad, { width: '52%', fontSize: 8 }]}><Text style={{ fontWeight: 700, color: C.azul }}>{t}</Text>{x}</Text>
-                <Text style={[s.pad, { width: '22%', fontSize: 8 }]}>{cuando}</Text>
-                <Text style={[s.pad, { width: '26%', fontSize: 8 }]}>{quien}</Text>
+              <View key={t} style={s.fila} wrap={false}>
+                <Text style={[s.pad, { width: '52%', fontSize: 8.5 }]}><Text style={{ fontWeight: 700, color: C.azul }}>{t}</Text>{x}</Text>
+                <Text style={[s.pad, { width: '22%', fontSize: 8.5 }]}>{cuando}</Text>
+                <Text style={[s.pad, { width: '26%', fontSize: 8.5 }]}>{quien}</Text>
               </View>
             ))}
           </View>
@@ -531,10 +552,10 @@ export default function PropuestaPdf({ d }) {
             </Text>
             <Text style={{ marginBottom: 26 }}>Cordialmente,</Text>
             <Text style={s.negrita}>{d.asesor}</Text>
-            <Text>Asesor comercial</Text>
-            <Text>Sinergy Soluciones Integrales S.A.S.</Text>
-            <Text>Celular y WhatsApp: {d.celular}</Text>
-            {d.correo ? <Text>Correo electrónico: {d.correo}</Text> : null}
+            <Text style={s.linea}>Asesor comercial</Text>
+            <Text style={s.linea}>Sinergy Soluciones Integrales S.A.S.</Text>
+            <Text style={s.linea}>Celular y WhatsApp: {d.celular}</Text>
+            {d.correo ? <Text style={s.linea}>Correo electrónico: {d.correo}</Text> : null}
           </View>
         </View>
       </Page>
