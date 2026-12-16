@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { nombreRol } from './AuthGate';
 
-export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, proyectoId }) {
+export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, proyectoId, activeTab }) {
+  // Los datos del cliente solo tienen sentido donde se cotiza o se diseña
+  const conCliente = !['proyectos', 'portafolio', 'administracion'].includes(activeTab);
   const [logoError, setLogoError] = useState(false);
 
   const handleChange = (field, value) => {
@@ -40,6 +42,7 @@ export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, 
       </div>
 
       {/* Datos del cliente del proyecto abierto */}
+      {conCliente && (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-7 pb-3 grid grid-cols-2 sm:grid-cols-[minmax(180px,1.6fr)_repeat(4,minmax(0,1fr))_auto] items-end gap-x-4 gap-y-2">
         <input type="text" aria-label="Nombre del cliente" placeholder="Nombre del cliente…" value={projectMeta.cliente} onChange={e => handleChange('cliente', e.target.value)} className={`${CLIENTE} col-span-2 sm:col-span-1 text-[15px] font-semibold`} />
         <input type="text" aria-label="Teléfono" placeholder="Teléfono…" value={projectMeta.telefono} onChange={e => handleChange('telefono', e.target.value)} className={CLIENTE} />
@@ -53,6 +56,7 @@ export default function Header({ projectMeta, setProjectMeta, perfil, onLogout, 
           {proyectoId ? 'Proyecto guardado' : 'Sin guardar'}
         </span>
       </div>
+      )}
     </header>
   );
 }
