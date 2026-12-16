@@ -5,6 +5,7 @@ import ArmadoPaneles from './ArmadoPaneles';
 // Lo que el asesor ve del trabajo de Ingeniería en su proyecto: estado, quién aprobó,
 // qué cambió frente a la cotización, equipos finales, notas e historial. Sin precios de compra.
 
+const pesos = v => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`;
 const fecha = iso => (iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '');
 const ESTADOS = {
   borrador: { texto: 'En revisión de Ingeniería', clase: 'bg-gray-100 text-gray-700', borde: 'border-l-[#9AA6B8]' },
@@ -50,6 +51,11 @@ export default function RevisionIngenieria({ ingenieria, kitActual, viabilidadEn
         </p>
       )}
 
+      {ing.precio?.contado > 0 && (
+        <p className="text-[13px] text-[#1E2A40] mt-3 mb-0" data-testid="precio-revision">
+          Precio de Ingeniería: <strong>{pesos(ing.precio.contado)}</strong> de contado, <strong>{pesos(ing.precio.credito)}</strong> a crédito.
+        </p>
+      )}
       {Array.isArray(ing.cambios) && ing.cambios.length > 0 && (
         <>
           <p className="text-xs font-semibold text-brand-text mt-3 mb-1">Qué cambió frente a la cotización</p>

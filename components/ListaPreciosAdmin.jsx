@@ -35,7 +35,7 @@ export default function ListaPreciosAdmin({ catalogo }) {
 
   const abrir = p => {
     setEstado(null);
-    setEditando({ ...p, nuevo: !p.codigo, precioTxt: precioTxt(p.precio), ivaTxt: precioTxt(p.precio_iva) });
+    setEditando({ ...p, nuevo: !p.codigo, precioTxt: precioTxt(p.precio), ivaTxt: precioTxt(p.precio_iva), costoTxt: precioTxt(p.costo_proveedor), utilidadTxt: p.utilidad ? String(+(p.utilidad * 100).toFixed(2)).replace('.', ',') : '', adicionalTxt: p.adicional ? precioTxt(p.adicional) : '' });
   };
 
   const guardar = async () => {
@@ -47,7 +47,11 @@ export default function ListaPreciosAdmin({ catalogo }) {
     if (!e.descripcion?.trim()) return setEstado({ tipo: 'danger', mensaje: 'La descripción es obligatoria.' });
     if ((e.precioTxt.trim() && !(precio >= 0)) || (e.ivaTxt.trim() && !(iva >= 0))) return setEstado({ tipo: 'danger', mensaje: 'Precio no válido.' });
     if (precio !== null && iva !== null && iva < precio) return setEstado({ tipo: 'danger', mensaje: 'El precio con IVA no puede ser menor que sin IVA.' });
-    const fila = { descripcion: e.descripcion.trim(), categoria: e.categoria || 'Otros', precio, precio_iva: iva, activo: e.activo !== false };
+    const costo = (e.costoTxt || '').trim() === '' ? null : aNumero(e.costoTxt);
+    const utilidad = (e.utilidadTxt || '').trim() === '' ? 0 : aNumero(e.utilidadTxt) / 100;
+    const adicional = (e.adicionalTxt || '').trim() === '' ? 0 : aNumero(e.adicionalTxt);
+    if ((costo !== null && !(costo >= 0)) || !(utilidad >= 0 && utilidad < 0.9) || !(adicional >= 0)) return setEstado({ tipo: 'danger', mensaje: 'Costo, utilidad (0 a 89 %) o adicional no válidos.' });
+    const fila = { descripcion: e.descripcion.trim(), categoria: e.categoria || 'Otros', precio, precio_iva: iva, activo: e.activo !== false, costo_proveedor: costo, utilidad, lleva_iva: Boolean(e.lleva_iva), adicional };
     const { error } = e.nuevo
       ? await supabase.from('lista_precios').insert({ codigo, ...fila })
       : await supabase.from('lista_precios').update(fila).eq('codigo', codigo);
@@ -81,6 +85,8 @@ export default function ListaPreciosAdmin({ catalogo }) {
       const f = porCodigo.get(c.codigo);
       const cambio = {};
       for (const k of Object.keys(c.cambios)) cambio[k] = f[k];
+      // si cambia el precio, el costo del proveedor guardado ya no corresponde
+      if ('precio' in cambio || 'precio_iva' in cambio) cambio.costo_proveedor = null;
       const { error } = await supabase.from('lista_precios').update(cambio).eq('codigo', c.codigo);
       if (error) errores++;
     }
@@ -105,10 +111,11 @@ export default function ListaPreciosAdmin({ catalogo }) {
 
   return (
     <section className="card" data-testid="precios-admin">
-      <h2 className="section-title">💲 Lista de precios de compra (proveedor)</h2>
+      <h2 className="section-title">Lista de precios 2027 (precio variable)</h2>
       <p className="text-xs text-brand-muted mt-0">
-        Costos de compra sin y con IVA. Solo los ven Preventa y Admin. Ingeniería los usa para el costo de equipos.
-        Para actualizar muchos a la vez: copie las filas de Excel (código, descripción, precio, precio con IVA) y péguelas abajo, o suba un CSV.
+        Precio variable = costo del proveedor ÷ (1 − utilidad), más IVA si lo lleva, como en el Excel de los kits 2027. Solo lo ven Preventa y Admin.
+        Ingeniería suma el precio con IVA para el precio de venta y usa el costo del proveedor para el margen real.
+        Para actualizar muchos a la vez: copie las filas de Excel (código, descripción, precio, precio con IVA) y péguelas abajo, o suba un CSV; si cambia el precio de un ítem, su costo del proveedor se borra y hay que escribirlo en Editar.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center mb-3 text-xs">
@@ -183,6 +190,19 @@ export default function ListaPreciosAdmin({ catalogo }) {
           <label>Precio sin IVA<input className={`${input} w-full`} inputMode="numeric" value={editando.precioTxt} onChange={e => setEditando(x => ({ ...x, precioTxt: e.target.value }))} /></label>
           <label>Precio con IVA<input className={`${input} w-full`} inputMode="numeric" value={editando.ivaTxt} onChange={e => setEditando(x => ({ ...x, ivaTxt: e.target.value }))} /></label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={editando.activo !== false} onChange={e => setEditando(x => ({ ...x, activo: e.target.checked }))} /> Activo</label>
+          <label>Costo del proveedor (sin IVA)<input className={`${input} w-full`} inputMode="numeric" aria-label="Costo del proveedor" value={editando.costoTxt || ''} onChange={e => setEditando(x => ({ ...x, costoTxt: e.target.value }))} /></label>
+          <label>Utilidad (%)<input className={`${input} w-full`} inputMode="decimal" aria-label="Utilidad" value={editando.utilidadTxt || ''} onChange={e => setEditando(x => ({ ...x, utilidadTxt: e.target.value }))} /></label>
+          <label>Adicional sin utilidad<input className={`${input} w-full`} inputMode="numeric" value={editando.adicionalTxt || ''} onChange={e => setEditando(x => ({ ...x, adicionalTxt: e.target.value }))} /></label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(editando.lleva_iva)} onChange={e => setEditando(x => ({ ...x, lleva_iva: e.target.checked }))} /> Lleva IVA</label>
+          <div className="col-span-2 flex items-end">
+            <button type="button" className="border border-border px-3 py-1.5 rounded text-brand-blue" onClick={() => setEditando(x => {
+              const c = aNumero(x.costoTxt || '');
+              if (!(c >= 0) || String(x.costoTxt || '').trim() === '') return x;
+              const u = (aNumero(x.utilidadTxt || '0') || 0) / 100;
+              const pv = c / (1 - u) * (x.lleva_iva ? 1.19 : 1) + (aNumero(x.adicionalTxt || '0') || 0);
+              return { ...x, ivaTxt: precioTxt(Math.round(pv * 100) / 100), precioTxt: precioTxt(Math.round(pv / (x.lleva_iva ? 1.19 : 1) * 100) / 100) };
+            })}>Calcular precio desde el costo</button>
+          </div>
           <div className="col-span-2 sm:col-span-5 flex gap-2 items-end">
             <button type="button" className="bg-brand-blue text-white font-semibold px-3 py-1.5 rounded" onClick={guardar}>Guardar</button>
             <button type="button" className="text-brand-muted" onClick={() => setEditando(null)}>Cancelar</button>
@@ -201,7 +221,7 @@ export default function ListaPreciosAdmin({ catalogo }) {
       <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-white">
-            <tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Código</th><th className="pr-2">Descripción</th><th className="pr-2">Categoría</th><th className="pr-2 text-right">Sin IVA</th><th className="pr-2 text-right">Con IVA</th><th className="pr-2">Usado en</th><th></th></tr>
+            <tr className="text-left text-brand-muted border-b border-border"><th className="py-1 pr-2">Código</th><th className="pr-2">Descripción</th><th className="pr-2">Categoría</th><th className="pr-2 text-right">Sin IVA</th><th className="pr-2 text-right">Con IVA</th><th className="pr-2 text-right">Costo proveedor</th><th className="pr-2 text-right">Utilidad</th><th className="pr-2">Usado en</th><th></th></tr>
           </thead>
           <tbody>
             {visibles.map(p => (
@@ -211,6 +231,8 @@ export default function ListaPreciosAdmin({ catalogo }) {
                 <td className="pr-2">{p.categoria}</td>
                 <td className="pr-2 text-right">{p.precio === null ? <span className="text-amber-700">sin precio</span> : pesos(p.precio)}</td>
                 <td className="pr-2 text-right">{pesos(p.precio_iva)}</td>
+                <td className="pr-2 text-right">{p.costo_proveedor === null || p.costo_proveedor === undefined ? <span className="text-brand-muted">—</span> : pesos(p.costo_proveedor)}</td>
+                <td className="pr-2 text-right">{p.utilidad ? `${(p.utilidad * 100).toLocaleString('es-CO')} %` : '—'}{p.lleva_iva ? ' + IVA' : ''}</td>
                 <td className="pr-2 text-brand-muted">{(usados.get(p.codigo) || []).join(', ')}</td>
                 <td><button type="button" className="text-brand-blue underline" onClick={() => abrir(p)}>Editar</button></td>
               </tr>

@@ -223,3 +223,32 @@ Reglas de los instaladores (lib/armado.js):
 | End clamp (FO356) | 4 por tramo. |
 
 Si el armado no tiene los mismos paneles que el diseño, no se deja aprobar: se usa la cantidad del armado o se arma de nuevo. Sin armado propio, se arma automático con filas parejas ("Paneles por fila"). El armado aprobado lo ve el asesor (solo lectura) en la revisión de Ingeniería.
+
+## 4.8 Precios 2027 y precio de venta de Ingeniería
+
+Fuente: Excel "Precios KITS Fotovoltaicos 2027 - Paneles de 590" (migración 011).
+
+- **Lista de precios:** cada ítem guarda el costo del proveedor, la utilidad que trae y si lleva IVA. El precio variable se calcula como costo ÷ (1 − utilidad), más IVA si aplica, más el adicional.
+  - Utilidad del 20 %: paneles, estructura, cable, cajas e inversores FOC.
+  - Utilidad del 15 %: Sosen y baterías de 12 V.
+  - Utilidad del 10 %: baterías de 51,2 V.
+  - Los códigos FO que no están en el Excel quedan inactivos.
+- **Precio de venta** (lib/precio-venta.js):
+
+| Concepto | Cálculo |
+|---|---|
+| Base | equipos y materiales a precio variable + otros materiales + mano de obra |
+| Contado | base ÷ (1 − margen), hacia arriba a $10.000 |
+| Crédito | contado ÷ (1 − financiación) |
+| Comisión | 1,7 % del contado |
+| Utilidad (como el Excel) | contado − base − comisión |
+| Margen bruto real | contado − costo del proveedor − otros − mano de obra |
+
+- **Valores de partida (los de los kits):**
+  - Margen: FOC 45 % hasta 9 paneles y 40 % con más. Híbridos de 8 kW: 40 % hasta 9 paneles por inversor, 37 % con más. De 10 kW: 40 % hasta 12, 37 % con más. De 12 kW: 39,5 % hasta 16, 36,5 % con más. De 15 kW: 39 % hasta 20, 36 % con más.
+  - Otros materiales: $652.000 con FOC y $765.000 con híbridos.
+  - Mano de obra: $1.448.000 hasta 9 paneles, $2.607.000 hasta 17 y $3.339.000 con más.
+  - Financiación: del 10 % al 7,8 % según el tamaño.
+- **Guardado:** Ingeniería puede cambiar estos valores. Quedan en `ingenieria_precios`, que solo leen Preventa y Admin. El asesor solo ve el precio (`parametros.ingenieria.precio`).
+- **Portafolio:** los kits 03 y 05 a 10 quedan iguales a los 7 kits del Excel.
+- **Pruebas:** `npm run verificar:venta` reproduce los 7 kits del Excel: contado, crédito y utilidad.
