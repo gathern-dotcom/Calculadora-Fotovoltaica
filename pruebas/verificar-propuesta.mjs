@@ -113,6 +113,19 @@ prueba('a la medida sin precio de Ingeniería no se puede generar', () => {
   assert.ok(res.faltan.some(t => t.includes('precio')));
 });
 
+prueba('Sosen con red monofásica 120 V: aviso para corregir; FOC y bifásico sin aviso', () => {
+  const nota = (e, ks) => dimensionarV5(e, ks).notas.find(x => x.texto.includes('necesita 220 V'));
+  const mono = { ...entrada, servicio: 'Monofásico 120 V' };
+  const n1 = nota(mono, [kits[1]]);
+  assert.ok(n1, 'falta el aviso con Sosen monofásico');
+  assert.equal(n1.nivel, 'corregir');
+  assert.ok(n1.texto.startsWith('Kit 08 · Hogar Full 2 usa inversor Sosen'));
+  assert.equal(nota(entrada, [kits[1]]), undefined, 'bifásico no lleva aviso');
+  assert.equal(nota(mono, [kits[0]]), undefined, 'FOC trabaja con 120 V');
+  assert.equal(nota({ ...mono, tipoSistema: 'Aislado (sin red)' }, [kits[1]]), undefined, 'aislado no usa la red');
+  assert.equal(dimensionarV5(mono, [kits[1]], undefined, { correcciones: false }).notas.some(x => x.texto.includes('220 V')), false, 'sin correcciones queda igual al Excel');
+});
+
 prueba('motores: HP a vatios como las motobombas típicas', () => {
   assert.equal(wattsDeHp(0.5), 370);
   assert.equal(wattsDeHp(1), 750);

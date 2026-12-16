@@ -286,8 +286,12 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
     ? [{ nivel: 'confirmar', texto: `La cotización usa paneles de ${d.panelAproximado.cotizado} W y no hay ficha de ese panel: se calcula con el de ${d.panelAproximado.usado} W. Agregue la ficha en Administración o confirme que los voltajes son iguales.` }]
     : [];
   const avisoAprox = panel?.fuente === 'experiencia' ? [{ nivel: 'confirmar', texto: `${panel.nombre}: ${panel.notas || 'datos eléctricos aproximados.'}` }] : [];
+  // Sosen: para trabajar con la red necesita 220 V; con servicio monofásico 120 V solo funciona aislado
+  const avisoSosen = inv?.familia === 'sosen' && entrada?.tipoSistema === 'Híbrido (con red)' && entrada?.servicio === 'Monofásico 120 V'
+    ? [{ nivel: 'confirmar', texto: 'El Sosen necesita 220 V (bifásico 120/240 V) para trabajar con la red y el predio es monofásico 120 V: use un FOC Energy, confirme que el servicio pase a bifásico o deje el sistema sin conexión a la red.' }]
+    : [];
   const avisoArmado = armadoDistinto ? [{ nivel: 'corregir', texto: `El armado en el techo tiene ${contarPaneles(armadoActual)} paneles y el diseño ${d.nPaneles}. Cuádrelos en el paso 5.` }] : [];
-  const avisos = [...avisoPanel, ...avisoAprox, ...avisoArmado, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
+  const avisos = [...avisoPanel, ...avisoAprox, ...avisoSosen, ...avisoArmado, ...(analisis?.avisos || []), ...(banco?.avisos || []).map(a => ({ ...a, texto: `Baterías: ${a.texto}` }))];
   const grupos = ['corregir', 'confirmar', 'info'].map(n => ({ n, items: avisos.filter(a => a.nivel === n) })).filter(g => g.items.length);
   const filasMppt = esFoc ? 1 : inv.mppts || 1;
   const strMax = esFoc ? 0 : inv.strings_por_mppt || 1;
