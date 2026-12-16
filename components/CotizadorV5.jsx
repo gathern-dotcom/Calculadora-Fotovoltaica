@@ -3,22 +3,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { SERVICIOS, TIPO_AISLADO, TIPO_HIBRIDO, equipoV5, pasosDescuento, precioOferta, resumenEquipos } from '../lib/motor-v5';
-import { EQUIPOS_TIPICOS, buscarTipico, equipoDesdeTipico } from '../lib/equipos-tipicos';
+import { EQUIPOS_TIPICOS, MOTORES_HP, buscarTipico, equipoDesdeTipico, wattsDeHp } from '../lib/equipos-tipicos';
 import { ahorroMensual } from '../lib/factura';
 import EscanearFactura from './EscanearFactura';
 import RevisionIngenieria from './RevisionIngenieria';
 import Paso from './Paso';
+import GenerarPropuesta from './propuesta/GenerarPropuesta';
 
 const $ = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : `$${Number(v).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`);
 const num = (v, d = 0) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: d });
 const pct = v => `${(Number(v || 0) * 100).toLocaleString('es-CO', { maximumFractionDigits: 1 })} %`;
 const INPUT = 'campo';
 const SELECT = INPUT;
-const RAPIDOS = ['Bombillo LED', 'Televisor LED (32"–43")', 'Nevera / refrigerador', 'Cargador de celular', 'Router / módem de internet', 'Ventilador', 'Licuadora', 'Lavadora', 'Motobomba 1 HP'];
+const RAPIDOS = ['Bombillo LED', 'Televisor LED (32"–43")', 'Nevera / refrigerador', 'Cargador de celular', 'Router / módem de internet', 'Ventilador', 'Licuadora', 'Lavadora', 'Motobomba 1 HP', 'Motor eléctrico (elija los HP)'];
 
 const esTipico = e => e.tipicoW != null && Number(e.power) === Number(e.tipicoW);
 
-export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus, ingenieria, viabilidadEn }) {
+export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, resultado, kitCotizado, precio, portafolio, onSave, onViability, onCard, onReset, saveStatus, ingenieria, viabilidadEn, projectMeta, setProjectMeta, perfil }) {
   const [aiText, setAiText] = useState('');
   const [aiStatus, setAiStatus] = useState(null);
   const [tipicoSel, setTipicoSel] = useState('');
@@ -36,6 +37,23 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
   const set = (k, v) => setEntrada(e => ({ ...e, [k]: v }));
   const setMes = (i, v) => setEntrada(e => ({ ...e, meses: e.meses.map((m, j) => (j === i ? v : m)) }));
   const setEquipo = (i, k, v) => setEntrada(e => ({ ...e, equipos: e.equipos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  const setCampos = (i, campos) => setEntrada(e => ({ ...e, equipos: e.equipos.map((x, j) => (j === i ? { ...x, ...campos } : x)) }));
+  // Motor: Sí/No; al quitarlo se borran los HP
+  const setMotor = (i, v) => setCampos(i, v === 'Sí' ? { motor: v } : { motor: v, hp: 0 });
+  // Elegir HP pone la potencia del motor (y un nombre si la fila no tiene)
+  const setHp = (i, hp) =>
+    setEntrada(e => ({
+      ...e,
+      equipos: e.equipos.map((x, j) => {
+        if (j !== i) return x;
+        const h = Number(hp) || 0;
+        if (!h) return { ...x, hp: 0 };
+        const nombre = String(x.name || '').trim();
+        return { ...x, hp: h, power: wattsDeHp(h), motor: 'Sí', name: nombre || `Motor de ${MOTORES_HP.find(m => m.hp === h)?.texto || `${h} HP`}` };
+      })
+    }));
+  // Si cambian la potencia a mano, los HP dejan de corresponder
+  const setPotencia = (i, v) => setEntrada(e => ({ ...e, equipos: e.equipos.map((x, j) => (j === i ? { ...x, power: v, ...(Number(x.hp) > 0 && Number(v) !== wattsDeHp(x.hp) ? { hp: 0 } : {}) } : x)) }));
   const quitarEquipo = i => setEntrada(x => ({ ...x, equipos: x.equipos.filter((_, j) => j !== i) }));
   const setOf = (k, v) => setOferta(o => ({ ...o, [k]: v }));
 
@@ -199,7 +217,7 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                     <th className="w-20">De esas, de noche</th>
                     <th className="w-20">Días al mes</th>
                     <th className="w-24">¿Se prende con los demás?</th>
-                    <th className="w-24">¿Motor o compresor?</th>
+                    <th className="w-32">¿Motor o compresor?</th>
                     <th className="w-20 text-right">kWh/mes</th>
                     <th className="w-8" />
                   </tr>
@@ -213,13 +231,16 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                           {esTipico(e) && <Insignia />}
                         </div>
                       </td>
-                      <td><input className={INPUT} inputMode="decimal" value={e.power} onChange={x => setEquipo(i, 'power', x.target.value)} /></td>
+                      <td><input className={INPUT} inputMode="decimal" value={e.power} onChange={x => setPotencia(i, x.target.value)} /></td>
                       <td><input className={INPUT} inputMode="numeric" value={e.qty} onChange={x => setEquipo(i, 'qty', x.target.value)} /></td>
                       <td><input className={INPUT} inputMode="decimal" value={e.hours} onChange={x => setEquipo(i, 'hours', x.target.value)} /></td>
                       <td><input className={`${INPUT} ${nocheMal(e) ? '!border-brand-danger' : ''}`} inputMode="decimal" value={e.nightHours} onChange={x => setEquipo(i, 'nightHours', x.target.value)} title="No puede superar las horas de uso ni 14 h" /></td>
                       <td><input className={INPUT} inputMode="numeric" value={e.days} onChange={x => setEquipo(i, 'days', x.target.value)} /></td>
                       <td><SiNo value={e.simultaneous} onChange={v => setEquipo(i, 'simultaneous', v)} siPrimero /></td>
-                      <td><SiNo value={e.motor} onChange={v => setEquipo(i, 'motor', v)} /></td>
+                      <td>
+                        <SiNo value={e.motor} onChange={v => setMotor(i, v)} />
+                        {e.motor === 'Sí' && <SelectorHp value={e.hp} onChange={hp => setHp(i, hp)} className="mt-1.5" />}
+                      </td>
                       <td className="text-right">{num(consumoMes(e), 1)}</td>
                       <td><button type="button" aria-label="Quitar equipo" onClick={() => quitarEquipo(i)} className="text-brand-muted hover:text-brand-danger px-1">✕</button></td>
                     </tr>
@@ -238,7 +259,7 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                   </div>
                   {esTipico(e) && <Insignia />}
                   <div className="grid grid-cols-3 gap-2">
-                    <Campo label="Potencia (W)"><input className={INPUT} inputMode="decimal" value={e.power} onChange={x => setEquipo(i, 'power', x.target.value)} /></Campo>
+                    <Campo label="Potencia (W)"><input className={INPUT} inputMode="decimal" value={e.power} onChange={x => setPotencia(i, x.target.value)} /></Campo>
                     <Campo label="Cantidad"><input className={INPUT} inputMode="numeric" value={e.qty} onChange={x => setEquipo(i, 'qty', x.target.value)} /></Campo>
                     <Campo label="Días al mes"><input className={INPUT} inputMode="numeric" value={e.days} onChange={x => setEquipo(i, 'days', x.target.value)} /></Campo>
                     <Campo label="Horas al día"><input className={INPUT} inputMode="decimal" value={e.hours} onChange={x => setEquipo(i, 'hours', x.target.value)} /></Campo>
@@ -247,7 +268,8 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <Campo label="¿Se prende con los demás?"><SiNo value={e.simultaneous} onChange={v => setEquipo(i, 'simultaneous', v)} siPrimero /></Campo>
-                    <Campo label="¿Motor o compresor?"><SiNo value={e.motor} onChange={v => setEquipo(i, 'motor', v)} /></Campo>
+                    <Campo label="¿Motor o compresor?"><SiNo value={e.motor} onChange={v => setMotor(i, v)} /></Campo>
+                    {e.motor === 'Sí' && <Campo label="Caballos de fuerza"><SelectorHp value={e.hp} onChange={hp => setHp(i, hp)} /></Campo>}
                   </div>
                 </div>
               ))}
@@ -460,6 +482,9 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
               <button type="button" onClick={onCard} disabled={!kitDisponible} className="bg-brand-orange disabled:opacity-40 text-white text-[13px] font-semibold px-3 py-2.5 rounded-lg">Ficha (WhatsApp)</button>
               <button type="button" onClick={onViability} className="border border-brand-blue text-brand-blue text-[13px] font-semibold px-3 py-2.5 rounded-lg hover:bg-blue-50">Solicitar viabilidad</button>
             </div>
+            {!sinConsumo && (
+              <GenerarPropuesta {...{ entrada, resultado: r, kitCotizado, precio, oferta, ingenieria, projectMeta, setProjectMeta, perfil }} />
+            )}
             {saveStatus && (
               <p role="status" className={`m-0 text-[12.5px] font-semibold ${saveStatus.type === 'success' ? 'text-brand-success' : saveStatus.type === 'danger' ? 'text-brand-danger' : 'text-brand-muted'}`}>{saveStatus.message}</p>
             )}
@@ -567,6 +592,19 @@ function Insignia() {
     <span className="inline-block text-[11px] font-semibold bg-[#EEF2F8] text-brand-muted rounded px-1.5 py-0.5 whitespace-nowrap" title="Consumo promedio de referencia: confirme con la placa del equipo">
       típico
     </span>
+  );
+}
+
+// Caballos de fuerza del motor: al elegirlos se pone la potencia
+function SelectorHp({ value, onChange, className = '' }) {
+  const actual = MOTORES_HP.find(m => Math.abs(m.hp - Number(value)) < 0.01);
+  return (
+    <select className={`${SELECT} ${className}`} aria-label="Caballos de fuerza (HP)" value={actual ? String(actual.hp) : ''} onChange={e => onChange(Number(e.target.value))}>
+      <option value="">HP…</option>
+      {MOTORES_HP.map(m => (
+        <option key={m.hp} value={String(m.hp)}>{m.texto}</option>
+      ))}
+    </select>
   );
 }
 

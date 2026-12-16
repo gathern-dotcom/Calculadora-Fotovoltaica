@@ -12,9 +12,11 @@
     "verificar:ingenieria": "node pruebas/verificar-ingenieria.mjs",
     "verificar:precios": "node pruebas/verificar-precios.mjs",
     "verificar:materiales": "node pruebas/verificar-materiales.mjs",
-    "verificar:venta": "node pruebas/verificar-precio-venta.mjs"
+    "verificar:venta": "node pruebas/verificar-precio-venta.mjs",
+    "verificar:propuesta": "node pruebas/verificar-propuesta.mjs"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.3.1",
     "@supabase/supabase-js": "^2.45.0",
     "html2canvas": "^1.4.1",
     "next": "14.2.5",
