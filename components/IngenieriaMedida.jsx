@@ -5,6 +5,8 @@ import { cambiosFrenteAKit, capacidadArreglo, costoEquipos, dimensionarPrelimina
 import { equiposDelKit } from '../lib/catalogo';
 import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib/materiales';
 import Paso from './Paso';
+import { supabase } from '../lib/supabase';
+import { PARAMETROS_VENTA, precioVenta, valoresKit } from '../lib/precio-venta';
 import ArmadoPaneles from './ArmadoPaneles';
 import { armadoAutomatico, contarPaneles, medidasPanel, resumenArmado } from '../lib/armado';
 
@@ -17,6 +19,8 @@ const num = v => {
 const ESTILO = { corregir: 'border-brand-danger text-[#7A2410]', confirmar: 'border-[#E0A100] text-[#5C4300]', info: 'border-border text-brand-text' };
 const CARD = 'hoja';
 const pesos = v => (v === null || v === undefined ? '—' : `$${Math.round(v).toLocaleString('es-CO')}`);
+const pct = v => `${(v * 100).toLocaleString('es-CO', { maximumFractionDigits: 1 })} %`;
+const soloDigitos = v => String(v).replace(/\D/g, '');
 const fecha = iso => (iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const ESTADOS_ING = {
   borrador: { texto: 'Borrador de Ingeniería', clase: 'bg-white/15 text-white' },
@@ -88,6 +92,32 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const { equipos, precios = [], condiciones, cargando, error } = catalogo;
   const [estado, setEstado] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  // Ajustes del precio de venta (margen %, otros materiales, mano de obra, financiación %); vacío = valores del kit
+  const [ajustes, setAjustes] = useState({});
+
+  useEffect(() => {
+    let vivo = true;
+    setAjustes({});
+    if (!proyectoId) return undefined;
+    supabase
+      .from('ingenieria_precios')
+      .select('*')
+      .eq('proyecto_id', proyectoId)
+      .then(({ data }) => {
+        const f = data?.[0];
+        if (vivo && f) {
+          setAjustes({
+            margen: String(+(f.margen * 100).toFixed(2)).replace('.', ','),
+            otros: String(Math.round(f.otros_materiales)),
+            manoObra: String(Math.round(f.mano_obra)),
+            financiacion: String(+(f.financiacion * 100).toFixed(2)).replace('.', ',')
+          });
+        }
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [proyectoId]);
 
   useEffect(() => {
     if (!diseno && equipos.length) setDiseno(disenoDesdeKit(kit, equipos, condiciones, resultado, trifasico));
@@ -124,6 +154,23 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const resumenEstructura = mats
     ? `Estructura: ${resumenArmado(mats.estructura)}; anclaje ${pm.techo === 'metal' ? 'hanger bolt (estructura metálica)' : 'hanger wood (vigas de madera)'}`
     : null;
+  // Precio de venta con el método de los kits 2027
+  const valores = inversor && d ? valoresKit({ inversor, nInversores: nInv, nPaneles: num(d.nPaneles) }) : null;
+  const dado = k => ajustes[k] !== undefined && ajustes[k] !== '';
+  const paramVenta = valores
+    ? {
+        margen: dado('margen') ? num(ajustes.margen) / 100 : valores.margen,
+        otrosMateriales: dado('otros') ? num(ajustes.otros) : valores.otrosMateriales,
+        manoObra: dado('manoObra') ? num(ajustes.manoObra) : valores.manoObra,
+        financiacion: dado('financiacion') ? num(ajustes.financiacion) / 100 : valores.financiacion
+      }
+    : null;
+  const lineasVenta = [
+    ...(costos?.lineas || []).map(l => ({ concepto: l.equipo, cantidad: l.cantidad, unitarioIva: l.unitarioIva ?? l.unitario, costoReal: l.costoReal })),
+    ...(costoMats?.lineas || []).map(l => ({ concepto: l.concepto, cantidad: l.cantidad, unitarioIva: l.unitarioIva ?? l.unitario, costoReal: l.costoReal }))
+  ];
+  const venta = costos && paramVenta ? precioVenta({ lineas: lineasVenta, ...paramVenta }) : null;
+  const sinPrecioVenta = [...(costos?.sinPrecio || []), ...(costoMats?.sinPrecio || [])];
   const pendientes = proyectos
     .filter(p => p.motor === 'v5' && p.viabilidad_solicitada_en && p.parametros?.ingenieria?.estado !== 'aprobado')
     .sort((a, b) => String(a.viabilidad_solicitada_en).localeCompare(String(b.viabilidad_solicitada_en)));
@@ -203,6 +250,8 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           ? { parametros: { ...pm, armado: { ...armadoActual, automatico: !armadoPropio, panel: { largo_mm: medidasPanel(panel).largo, ancho_mm: medidasPanel(panel).ancho } } }, lineas: mats.lineas, filas: mats.filas }
           : null,
         notas: (d.notas || '').trim(),
+        // el asesor ve solo el precio; margen y costos quedan en ingenieria_precios
+        precio: venta && venta.contado > 0 ? { contado: venta.contado, credito: Math.round(venta.credito), metodo: 'kits-2027' } : null,
         resumen: analisis
           ? {
               valido: analisis.valido && (banco ? banco.valido : true),
@@ -217,6 +266,13 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           : null,
         guardadoEn: new Date().toISOString()
       });
+      if (paramVenta && proyectoId) {
+        const { error: ep } = await supabase.from('ingenieria_precios').upsert(
+          { proyecto_id: proyectoId, margen: paramVenta.margen, otros_materiales: paramVenta.otrosMateriales, mano_obra: paramVenta.manoObra, financiacion: paramVenta.financiacion },
+          { onConflict: 'proyecto_id' }
+        );
+        if (ep) throw new Error(`El diseño se guardó, pero no el margen: ${ep.message}`);
+      }
       setEstado({ tipo: 'success', mensaje: estadoNuevo === 'aprobado' ? '✓ Diseño aprobado: el asesor ya ve los cambios en el proyecto.' : '✓ Borrador guardado en el proyecto.' });
     } catch (err) {
       setEstado({ tipo: 'danger', mensaje: err.message || 'No se pudo guardar el diseño.' });
@@ -526,7 +582,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           )}
 
           {costos && (
-            <Paso n="6" titulo="Costo de equipos principales" ayuda="Precios de compra de la lista del proveedor. Solo los ven Preventa y Admin; no se guardan en el proyecto." data-testid="costos-ingenieria">
+            <Paso n={mats ? '6' : '5'} titulo="Costo de equipos principales" ayuda="Precio variable de la lista 2027 (costo del proveedor con su utilidad). Solo lo ven Preventa y Admin; no se guarda en el proyecto." data-testid="costos-ingenieria">
               <div className="overflow-x-auto">
                 <table className="tabla">
                   <thead>
@@ -547,11 +603,75 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
                 </table>
               </div>
               {costos.sinPrecio.length > 0 && <p className="text-[12.5px] text-amber-700 mt-2 mb-0">Sin precio en la lista: {costos.sinPrecio.join(', ')}. Vincúlelo en Administración.</p>}
-              {kit?.precio_contado ? <p className="text-[12.5px] text-brand-muted mt-2 mb-0">Precio de venta del Kit {kit.codigo} (contado, con instalación): {pesos(kit.precio_contado)}. Faltan protecciones (breakers, DPS) y mano de obra.</p> : null}
             </Paso>
           )}
 
-          <Paso n={mats && costos ? '7' : '5'} titulo="Lo que verá el asesor" ayuda="Cambios frente a la cotización y equipos finales, sin precios de compra." data-testid="cambios-ingenieria">
+          {venta && (
+            <Paso
+              n={String((mats ? 6 : 5) + 1)}
+              titulo="Precio de venta"
+              ayuda="Método de los kits 2027: (equipos y materiales a precio variable + otros materiales + mano de obra) ÷ (1 − margen), redondeado hacia arriba a $10.000. Arranca con los valores del kit de ese tamaño. El asesor solo ve el precio."
+              data-testid="precio-venta"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-start">
+                <label className={L}>Margen (%)
+                  <input className={INPUT} inputMode="decimal" aria-label="Margen" value={dado('margen') ? ajustes.margen : String(valores.margen * 100).replace('.', ',')}
+                    onChange={e => setAjustes(a => ({ ...a, margen: e.target.value.replace(/[^\d,.]/g, '') }))} />
+                  <span className="ayuda">{valores.regla}</span>
+                </label>
+                <label className={L}>Otros materiales ($)
+                  <input className={INPUT} inputMode="numeric" aria-label="Otros materiales" value={Number(dado('otros') ? ajustes.otros : valores.otrosMateriales).toLocaleString('es-CO')}
+                    onChange={e => setAjustes(a => ({ ...a, otros: soloDigitos(e.target.value) }))} />
+                  <span className="ayuda">Kits: {pesos(PARAMETROS_VENTA.otrosMateriales.foc)} FOC, {pesos(PARAMETROS_VENTA.otrosMateriales.hibrido)} híbridos.</span>
+                </label>
+                <label className={L}>Mano de obra ($)
+                  <input className={INPUT} inputMode="numeric" aria-label="Mano de obra" value={Number(dado('manoObra') ? ajustes.manoObra : valores.manoObra).toLocaleString('es-CO')}
+                    onChange={e => setAjustes(a => ({ ...a, manoObra: soloDigitos(e.target.value) }))} />
+                  <span className="ayuda">Kits: hasta 9 paneles {pesos(1448000)}, hasta 17 {pesos(2607000)}, más {pesos(3339000)}.</span>
+                </label>
+                <label className={L}>Financiación (%)
+                  <input className={INPUT} inputMode="decimal" aria-label="Financiación" value={dado('financiacion') ? ajustes.financiacion : String(valores.financiacion * 100).replace('.', ',')}
+                    onChange={e => setAjustes(a => ({ ...a, financiacion: e.target.value.replace(/[^\d,.]/g, '') }))} />
+                  <span className="ayuda">Crédito = contado ÷ (1 − financiación).</span>
+                </label>
+              </div>
+              {Object.values(ajustes).some(v => v !== undefined && v !== '') && (
+                <button type="button" className="text-[12.5px] font-semibold text-brand-blue mt-3" onClick={() => setAjustes({})}>↺ Volver a los valores del kit</button>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_260px] gap-6 mt-5">
+                <table className="tabla">
+                  <tbody>
+                    <tr><td>Equipos y materiales (precio variable)</td><td className="text-right whitespace-nowrap">{pesos(venta.equipos)}</td></tr>
+                    <tr><td>Otros materiales</td><td className="text-right whitespace-nowrap">{pesos(venta.otros)}</td></tr>
+                    <tr><td>Mano de obra</td><td className="text-right whitespace-nowrap">{pesos(venta.manoObra)}</td></tr>
+                    <tr className="total"><td>Costo base</td><td className="text-right whitespace-nowrap">{pesos(venta.base)}</td></tr>
+                    <tr><td>Comisión del asesor ({pct(PARAMETROS_VENTA.comision)})</td><td className="text-right whitespace-nowrap">{pesos(venta.comision)}</td></tr>
+                    <tr className="total" data-testid="utilidad-venta"><td>Utilidad, como la calcula el Excel</td><td className="text-right whitespace-nowrap">{pesos(venta.utilidad)} ({pct(venta.pctUtilidad)})</td></tr>
+                    <tr><td>Utilidad que ya traen los equipos (precio variable − costo del proveedor)</td><td className="text-right whitespace-nowrap">{pesos(venta.utilidadEquipos)}</td></tr>
+                    <tr className="total" data-testid="margen-real"><td>Margen bruto real sobre el costo del proveedor</td><td className="text-right whitespace-nowrap">{pesos(venta.brutoReal)} ({pct(venta.pctBrutoReal)})</td></tr>
+                    <tr><td>Después de la comisión</td><td className="text-right whitespace-nowrap">{pesos(venta.netoReal)} ({pct(venta.pctNetoReal)})</td></tr>
+                  </tbody>
+                </table>
+                <div className="rounded-xl bg-[#F4F6FA] p-4 self-start">
+                  <div className="text-[12.5px] text-brand-muted">Precio de contado</div>
+                  <div className="text-[26px] font-bold text-[#1E2A40] cifra leading-tight" data-testid="precio-contado">{pesos(venta.contado)}</div>
+                  <div className="text-[13px] text-[#1E2A40] mt-1">Crédito: <strong className="cifra">{pesos(venta.credito)}</strong></div>
+                  {kit?.precio_contado ? (
+                    <div className="text-[12.5px] text-brand-muted mt-3">
+                      Kit {kit.codigo} cotizado: {pesos(kit.precio_contado)}
+                      {venta.contado !== Number(kit.precio_contado) ? ` (${venta.contado > kit.precio_contado ? '+' : '−'}${pesos(Math.abs(venta.contado - kit.precio_contado))})` : ', igual'}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              {sinPrecioVenta.length > 0 && <p className="text-[12.5px] text-amber-700 mt-3 mb-0">Sin precio en la lista (el precio queda corto): {sinPrecioVenta.join(', ')}.</p>}
+              {venta.sinCosto.length > 0 && <p className="text-[12.5px] text-brand-muted mt-2 mb-0">Sin costo del proveedor (el margen real los toma a precio variable): {venta.sinCosto.join(', ')}.</p>}
+              <p className="text-[12px] text-brand-muted mt-2 mb-0">No incluye protecciones (breakers, DPS) ni estructura adicional, igual que los kits.</p>
+            </Paso>
+          )}
+
+          <Paso n={String((mats ? 5 : 4) + (costos ? 1 : 0) + (venta ? 1 : 0) + 1)} titulo="Lo que verá el asesor" ayuda="Cambios frente a la cotización y equipos finales, sin precios de compra." data-testid="cambios-ingenieria">
             <ul className="text-[13px] text-brand-text m-0 pl-4">{cambiosInfo.cambios.map((c, i) => <li key={i}>{c}</li>)}</ul>
             <p className="text-[12.5px] font-semibold text-[#1E2A40] mt-3 mb-1">Equipos finales</p>
             <ul className="text-[13px] text-brand-text m-0 pl-4">{cambiosInfo.equipos.map((c, i) => <li key={i}>{c}</li>)}</ul>
@@ -580,11 +700,21 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
               <li><span>Baterías</span><span>{bateria && banco ? `${d.nBaterias} × ${fmt(bateria.specs.kwh_util, 2)} kWh = ${fmt(banco.kwh, 1)} kWh` : 'Sin baterías'}</span></li>
               {mats && <li><span>Estructura</span><span>{mats.estructura.totales.rieles} rieles, {mats.estructura.totales.hangers} hangers</span></li>}
             </ul>
-            {totalCostoIva !== null && (
+            {venta && venta.contado > 0 ? (
+              <div className="mt-4 pt-3 border-t border-white/20">
+                <div className="text-[12.5px] text-white/75">Precio de venta (contado)</div>
+                <div className="placa-cifra" data-testid="placa-precio">{pesos(venta.contado)}</div>
+                <ul className="placa-filas mt-2">
+                  <li><span>Crédito</span><span>{pesos(venta.credito)}</span></li>
+                  <li><span>Utilidad (como el Excel)</span><span>{pct(venta.pctUtilidad)}</span></li>
+                  <li><span>Margen bruto real</span><span>{pct(venta.pctBrutoReal)}</span></li>
+                  {kit?.precio_contado ? <li><span>Kit {kit.codigo} cotizado</span><span>{pesos(kit.precio_contado)}</span></li> : null}
+                </ul>
+              </div>
+            ) : totalCostoIva !== null && (
               <div className="mt-4 pt-3 border-t border-white/20">
                 <div className="text-[12.5px] text-white/75">Costo {costoMats ? 'equipos + materiales' : 'de equipos'} con IVA</div>
                 <div className="placa-cifra">{pesos(totalCostoIva)}</div>
-                {kit?.precio_contado ? <div className="text-[12px] text-white/70 mt-1">Venta del Kit {kit.codigo}: {pesos(kit.precio_contado)}</div> : null}
               </div>
             )}
           </div>

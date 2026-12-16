@@ -88,6 +88,8 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
   const eq = resumenEquipos(entrada.equipos);
   const iTec = r.indices.tecnico;
   const kitDisponible = kitCotizado?.disponible;
+  // Precio que puso Ingeniería al aprobar (sin margen ni costos)
+  const precioIng = ingenieria?.estado === 'aprobado' && ingenieria?.precio?.contado > 0 ? ingenieria.precio : null;
   const kitCubre = kitCotizado ? r.kits.findIndex(k => k.codigo === kitCotizado.codigo) + 1 >= iTec : false;
   const pasos = kitCotizado ? pasosDescuento(kitCotizado.descuento_max) : [0];
   const corregir = r.notas.filter(n => n.nivel === 'corregir');
@@ -431,8 +433,22 @@ export default function CotizadorV5({ entrada, setEntrada, oferta, setOferta, re
                       {precio.valorDescuento > 0 && <li><span>Descuento</span><span>{$(precio.valorDescuento)}</span></li>}
                     </ul>
                   </>
+                ) : precioIng ? (
+                  <>
+                    <div className="text-[12.5px] text-white/75">Precio de Ingeniería {oferta.formaPago === 'Financiado' ? 'a crédito' : 'de contado'}</div>
+                    <div className="placa-cifra" data-testid="precio-ingenieria">{$(oferta.formaPago === 'Financiado' ? precioIng.credito : precioIng.contado)}</div>
+                    <ul className="placa-filas mt-2">
+                      <li><span>Contado</span><span>{$(precioIng.contado)}</span></li>
+                      <li><span>Crédito</span><span>{$(precioIng.credito)}</span></li>
+                    </ul>
+                  </>
                 ) : (
-                  <p className="text-[13px] text-white/85 m-0">{kitCotizado ? 'Este kit no está disponible en el portafolio vigente.' : 'El precio lo define Ingeniería.'}</p>
+                  <p className="text-[13px] text-white/85 m-0">{kitCotizado ? 'Este kit no está disponible en el portafolio vigente.' : 'El precio lo define Ingeniería al aprobar el diseño.'}</p>
+                )}
+                {kitCotizado && kitDisponible && precioIng && precioIng.contado !== Number(kitCotizado.precio_contado) && (
+                  <p className="text-[12.5px] text-[#FFE600] mt-3 mb-0" data-testid="precio-ingenieria-distinto">
+                    Ingeniería aprobó el diseño en {$(precioIng.contado)} de contado ({$(precioIng.credito)} a crédito), distinto al precio del kit. Cotice con el precio de Ingeniería.
+                  </p>
                 )}
               </div>
             )}
