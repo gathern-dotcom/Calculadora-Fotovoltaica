@@ -22,9 +22,17 @@ const guardarLocal = (k, v) => {
 
 // Genera el PDF en el navegador; la librería solo se descarga al usarla
 async function generarPdf(datos) {
-  const [{ pdf }, mod] = await Promise.all([import('@react-pdf/renderer'), import('./PropuestaPdf')]);
-  mod.registrarFuentes(window.location.origin);
-  return pdf(createElement(mod.default, { d: datos })).toBlob();
+  const base = window.location.origin;
+  const [{ pdf }, mod, { numerarPaginas }, fuente] = await Promise.all([
+    import('@react-pdf/renderer'),
+    import('./PropuestaPdf'),
+    import('./numerar'),
+    fetch(`${base}/fonts/URWGothic-Book.ttf`).then(r => r.arrayBuffer())
+  ]);
+  mod.registrarFuentes(base);
+  const sinNumerar = await pdf(createElement(mod.default, { d: datos })).toBlob();
+  const numerado = await numerarPaginas(await sinNumerar.arrayBuffer(), fuente);
+  return new Blob([numerado], { type: 'application/pdf' });
 }
 
 function notaSugerida(r) {
@@ -146,7 +154,7 @@ function Formulario({ onCerrar, entrada, resultado, kitCotizado, precio, oferta,
         <div className="sticky top-0 z-10 bg-white border-b border-border px-5 py-3.5 flex items-start gap-3">
           <div className="flex-1">
             <h2 id="propuesta-titulo" className="text-[17px] font-bold text-[#1E2A40] m-0">Propuesta comercial</h2>
-            <p className="text-[12.5px] text-brand-muted m-0 mt-0.5">PDF de 7 páginas con el formato D02-V2-2026.</p>
+            <p className="text-[12.5px] text-brand-muted m-0 mt-0.5">PDF con el formato corporativo D02-V2-2026.</p>
           </div>
           <button ref={cerrarRef} type="button" onClick={onCerrar} aria-label="Cerrar" className="w-9 h-9 -mr-2 rounded-lg text-[18px] text-brand-muted hover:bg-[#EEF2F8]">✕</button>
         </div>
