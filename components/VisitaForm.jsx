@@ -142,7 +142,8 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
           fotos: [],
           firma: null,
           concepto: null,
-          observaciones: ''
+          observaciones: '',
+          material_pedido: ''
         };
       visitaRef.current = v;
       setVisita(v);
@@ -620,6 +621,17 @@ export default function VisitaForm({ proyectoId, perfil, salir }) {
             </button>
           ))}
         </div>
+        <Campo label="Material pedido (como lo manda al grupo)" className="mt-3">
+          <textarea
+            disabled={soloLectura}
+            rows={6}
+            value={visita.material_pedido || ''}
+            onChange={e => cambiar({ material_pedido: e.target.value })}
+            className={INPUT}
+            placeholder={'90m... fotovoltaico rojo\n45m... cable ac #8 blanco\n2.... breaker de 40 amp 2 polos\n7 tubos 1 1/4 sch 40'}
+          />
+          <span className="block text-xs text-brand-muted mt-1">Una cosa por línea, con la cantidad al inicio. Ingeniería lo valora y revisa si supera el material que ya incluye el precio.</span>
+        </Campo>
         <Campo label="Observaciones generales" className="mt-3">
           <textarea disabled={soloLectura} rows={3} value={visita.observaciones || ''} onChange={e => cambiar({ observaciones: e.target.value })} className={INPUT} />
         </Campo>
