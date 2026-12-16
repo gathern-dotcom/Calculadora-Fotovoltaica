@@ -876,6 +876,9 @@ function DimensionadorApp({ perfil, salir }) {
             saveStatus={saveStatus}
             ingenieria={proyectoId ? disenoGuardado : null}
             viabilidadEn={proyectoId ? viabilidadEn : null}
+            projectMeta={projectMeta}
+            setProjectMeta={setProjectMeta}
+            perfil={perfil}
           />
         )}
 
