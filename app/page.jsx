@@ -9,6 +9,7 @@ import ProyectosTab from '../components/ProyectosTab';
 import ViabilityModal from '../components/ViabilityModal';
 import AuthGate from '../components/AuthGate';
 import { sumarDiasBogota, hoyBogota } from '../lib/fechas';
+import { descargarFicha } from '../lib/ficha-whatsapp';
 import { downloadCommercialCardPNG } from '../lib/generate-card';
 import CotizadorV5 from '../components/CotizadorV5';
 import PortafolioView from '../components/PortafolioView';
@@ -727,20 +728,21 @@ function DimensionadorApp({ perfil, salir }) {
     const kit = kitCotizado;
     if (!kit || !precioV5?.precioVenta) return;
     const financiado = cotizacion.oferta.formaPago === 'Financiado';
-    const etiqueta = financiado ? 'PRECIO FINANCIADO (LLAVE EN MANO)' : precioV5.valorDescuento > 0 ? 'PRECIO DE CONTADO CON DESCUENTO' : 'PRECIO DE CONTADO (LLAVE EN MANO)';
-    const kitTarjeta = {
-      id: `Kit ${kit.codigo}`,
-      nombre: kit.nombre,
+    descargarFicha({
+      cliente: projectMeta.cliente,
+      ubicacion: projectMeta.ubicacion,
+      kitCodigo: kit.codigo,
+      kitNombre: kit.nombre,
+      inversorKw: Number(kit.inversor_kw),
+      inversorMarca: String(kit.inversor || '').replace(/\s*\d+(?:[.,]\d+)?\s*kW.*$/i, '').trim(),
       paneles: kit.paneles,
       panelW: Number(kit.panel_w),
-      totalWp: Math.round(kit.kwp * 1000),
-      inversor: kit.inversor,
-      inversorW: Math.round(Number(kit.inversor_kw) * 1000),
-      bateriaCant: kit.baterias,
-      bateriaModelo: `Batería litio LFP de ${Number(kit.kwh_bateria).toLocaleString('es-CO')} kWh`,
-      totalBateriaKwh: kit.bateria_total_kwh
-    };
-    downloadCommercialCardPNG(projectMeta, {}, { kit: kitTarjeta }, {}, { precio: precioV5.precioVenta, etiquetaPrecio: etiqueta, especificacionesGenericas: true, validacion: aprobado ? 'validada' : 'preliminar' });
+      baterias: Number(kit.baterias) || 0,
+      kwhBateria: Number(kit.kwh_bateria),
+      precio: precioV5.precioVenta,
+      etiquetaPrecio: financiado ? 'Inversión financiada' : precioV5.valorDescuento > 0 ? 'Inversión con descuento' : 'Inversión de contado',
+      validada: aprobado
+    }).catch(e => alert(`No se pudo generar la ficha: ${e.message}`));
 
     const lines = [
       '*PROPUESTA COMERCIAL — SINERGY SOLUCIONES INTEGRALES*',
