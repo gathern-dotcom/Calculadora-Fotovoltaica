@@ -7,6 +7,9 @@ import { PARAMETROS_MATERIALES, calcularMateriales, costearLineas } from '../lib
 import Paso from './Paso';
 import { supabase } from '../lib/supabase';
 import { PARAMETROS_VENTA, precioVenta, valoresKit } from '../lib/precio-venta';
+import { clave as claveMaterial, parsearMaterial, reconocer, valorarMaterial } from '../lib/material-pedido';
+import { disenoIgualAlKit } from '../lib/propuesta';
+import MaterialPedido from './MaterialPedido';
 import ArmadoPaneles from './ArmadoPaneles';
 import { armadoAutomatico, contarPaneles, medidasPanel, resumenArmado } from '../lib/armado';
 
@@ -94,26 +97,40 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
   const [guardando, setGuardando] = useState(false);
   // Ajustes del precio de venta (margen %, otros materiales, mano de obra, financiación %); vacío = valores del kit
   const [ajustes, setAjustes] = useState({});
+  // Material medido en campo: texto como lo mandan los técnicos y correcciones de Ingeniería por línea
+  const [material, setMaterial] = useState({ texto: '', correcciones: {}, deVisita: '' });
+  const [desplazamiento, setDesplazamiento] = useState('');
+  const [alias, setAlias] = useState([]);
 
   useEffect(() => {
     let vivo = true;
     setAjustes({});
-    if (!proyectoId) return undefined;
+    setMaterial({ texto: '', correcciones: {}, deVisita: '' });
+    setDesplazamiento('');
     supabase
-      .from('ingenieria_precios')
-      .select('*')
-      .eq('proyecto_id', proyectoId)
-      .then(({ data }) => {
-        const f = data?.[0];
-        if (vivo && f) {
-          setAjustes({
-            margen: String(+(f.margen * 100).toFixed(2)).replace('.', ','),
-            otros: String(Math.round(f.otros_materiales)),
-            manoObra: String(Math.round(f.mano_obra)),
-            financiacion: String(+(f.financiacion * 100).toFixed(2)).replace('.', ',')
-          });
-        }
-      });
+      .from('material_alias')
+      .select('texto, codigo')
+      .then(({ data }) => vivo && setAlias(data || []));
+    if (!proyectoId) return undefined;
+    Promise.all([
+      supabase.from('ingenieria_precios').select('*').eq('proyecto_id', proyectoId),
+      supabase.from('visitas').select('material_pedido').eq('proyecto_id', proyectoId)
+    ]).then(([rp, rv]) => {
+      if (!vivo) return;
+      const f = rp.data?.[0];
+      const deVisita = rv.error ? '' : rv.data?.[0]?.material_pedido || '';
+      if (f) {
+        setAjustes({
+          margen: String(+(f.margen * 100).toFixed(2)).replace('.', ','),
+          otros: String(Math.round(f.otros_materiales)),
+          manoObra: String(Math.round(f.mano_obra)),
+          financiacion: String(+(f.financiacion * 100).toFixed(2)).replace('.', ',')
+        });
+        if (Number(f.desplazamiento) > 0) setDesplazamiento(String(Math.round(f.desplazamiento)));
+      }
+      const correcciones = Object.fromEntries((f?.material_lineas || []).map((l, i) => [i, { codigo: l.codigo ?? null, cantidad: l.cantidad ?? null }]));
+      setMaterial({ texto: f?.material_texto ?? deVisita, correcciones: f?.material_texto ? correcciones : {}, deVisita });
+    });
     return () => {
       vivo = false;
     };
@@ -165,11 +182,37 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
         financiacion: dado('financiacion') ? num(ajustes.financiacion) / 100 : valores.financiacion
       }
     : null;
+  // Material pedido: lo que el precio ya considera es "otros materiales"; si lo medido pasa, se cobra el exceso
+  const cableIncluido = Object.fromEntries((costoMats?.lineas || []).filter(l => /^FO37[23]$/.test(l.codigo)).map(l => [l.codigo, l.cantidad]));
+  const lineasMaterial = reconocer(
+    parsearMaterial(material.texto).map((l, i) => {
+      const c = material.correcciones[i];
+      return c ? { ...l, ...(c.codigo !== undefined ? { codigo: c.codigo } : {}), ...(c.cantidad !== undefined && c.cantidad !== null ? { cantidad: c.cantidad } : {}) } : l;
+    }),
+    precios,
+    alias,
+    Object.keys(cableIncluido)
+  );
+  const valorMaterial = paramVenta && material.texto.trim() ? valorarMaterial(lineasMaterial, { cableIncluido, considerado: paramVenta.otrosMateriales }) : null;
+  const kitIgual = Boolean(kit?.precio_contado && d && disenoIgualAlKit({ ...d, nInversores: nInv }, kit));
   const lineasVenta = [
     ...(costos?.lineas || []).map(l => ({ concepto: l.equipo, cantidad: l.cantidad, unitarioIva: l.unitarioIva ?? l.unitario, costoReal: l.costoReal })),
     ...(costoMats?.lineas || []).map(l => ({ concepto: l.concepto, cantidad: l.cantidad, unitarioIva: l.unitarioIva ?? l.unitario, costoReal: l.costoReal }))
   ];
-  const venta = costos && paramVenta ? precioVenta({ lineas: lineasVenta, ...paramVenta }) : null;
+  const venta = costos && paramVenta
+    ? precioVenta({
+        lineas: lineasVenta,
+        ...paramVenta,
+        otrosMateriales: Math.max(paramVenta.otrosMateriales, valorMaterial?.medido || 0),
+        desplazamiento: num(desplazamiento),
+        kit: kitIgual ? { precio: Number(kit.precio_contado), otrosIncluidos: paramVenta.otrosMateriales } : null
+      })
+    : null;
+  const guardarAlias = async (texto, codigo) => {
+    if (!texto || !codigo) return;
+    const { error: e } = await supabase.from('material_alias').upsert({ texto, codigo }, { onConflict: 'texto' });
+    if (!e) setAlias(a => [...a.filter(x => x.texto !== texto), { texto, codigo }]);
+  };
   const sinPrecioVenta = [...(costos?.sinPrecio || []), ...(costoMats?.sinPrecio || [])];
   const pendientes = proyectos
     .filter(p => p.motor === 'v5' && p.viabilidad_solicitada_en && p.parametros?.ingenieria?.estado !== 'aprobado')
@@ -251,7 +294,7 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           : null,
         notas: (d.notas || '').trim(),
         // el asesor ve solo el precio; margen y costos quedan en ingenieria_precios
-        precio: venta && venta.contado > 0 ? { contado: venta.contado, credito: Math.round(venta.credito), metodo: 'kits-2027' } : null,
+        precio: venta && venta.contado > 0 ? { contado: venta.contado, credito: Math.round(venta.credito), metodo: venta.precioKit !== null ? 'precio-kit' : 'kits-2027' } : null,
         resumen: analisis
           ? {
               valido: analisis.valido && (banco ? banco.valido : true),
@@ -272,6 +315,17 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
           { onConflict: 'proyecto_id' }
         );
         if (ep) throw new Error(`El diseño se guardó, pero no el margen: ${ep.message}`);
+        if (material.texto.trim() || num(desplazamiento) > 0) {
+          const { error: em } = await supabase
+            .from('ingenieria_precios')
+            .update({
+              material_texto: material.texto.trim() || null,
+              material_lineas: (valorMaterial?.detalle || []).map(l => ({ linea: l.linea, cantidad: l.cantidad, codigo: l.codigo || null, unitario: l.unitario, total: l.total })),
+              desplazamiento: num(desplazamiento)
+            })
+            .eq('proyecto_id', proyectoId);
+          if (em) throw new Error(`El diseño se guardó, pero no el material ni el desplazamiento (¿falta la migración 012?): ${em.message}`);
+        }
       }
       setEstado({ tipo: 'success', mensaje: estadoNuevo === 'aprobado' ? '✓ Diseño aprobado: el asesor ya ve los cambios en el proyecto.' : '✓ Borrador guardado en el proyecto.' });
     } catch (err) {
@@ -614,9 +668,16 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
             <Paso
               n={String((mats ? 6 : 5) + 1)}
               titulo="Precio de venta"
-              ayuda="Método de los kits 2027: (equipos y materiales a precio variable + otros materiales + mano de obra) ÷ (1 − margen), redondeado hacia arriba a $10.000. Arranca con los valores del kit de ese tamaño. El asesor solo ve el precio."
+              ayuda={kitIgual
+                ? `Los equipos son los del Kit ${kit.codigo}: el precio es el del kit y solo sube por material medido por encima de lo considerado (con el margen) o por desplazamiento. El asesor solo ve el precio.`
+                : 'Método de los kits 2027: (equipos y materiales a precio variable + otros materiales + mano de obra) ÷ (1 − margen), redondeado hacia arriba a $10.000. Arranca con los valores del kit de ese tamaño. El asesor solo ve el precio.'}
               data-testid="precio-venta"
             >
+              {kitIgual && (
+                <p className="text-[12.5px] text-[#0B5E3B] bg-[#D6F5E5] rounded-lg px-3 py-2 mt-0 mb-4" data-testid="precio-kit">
+                  Mismos equipos del Kit {kit.codigo}: se respeta su precio de {pesos(kit.precio_contado)}. Si cambia paneles, inversor o baterías, el precio se calcula con el método.
+                </p>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-start">
                 <label className={L}>Margen (%)
                   <input className={INPUT} inputMode="decimal" aria-label="Margen" value={dado('margen') ? ajustes.margen : String(valores.margen * 100).replace('.', ',')}
@@ -643,11 +704,51 @@ export default function IngenieriaMedida({ catalogo, kit, resultado, entrada, pr
                 <button type="button" className="text-[12.5px] font-semibold text-brand-blue mt-3" onClick={() => setAjustes({})}>↺ Volver a los valores del kit</button>
               )}
 
+              <MaterialPedido
+                texto={material.texto}
+                onTexto={t => setMaterial(m => ({ ...m, texto: t, correcciones: {} }))}
+                deVisita={material.deVisita}
+                valor={valorMaterial}
+                precios={precios}
+                considerado={paramVenta.otrosMateriales}
+                onLinea={(i, cambio) => {
+                  setMaterial(m => ({ ...m, correcciones: { ...m.correcciones, [i]: { ...(m.correcciones[i] || {}), ...('codigo' in cambio ? { codigo: cambio.codigo } : {}), ...('cantidad' in cambio ? { cantidad: cambio.cantidad } : {}) } } }));
+                  if (cambio.aprender && cambio.codigo) guardarAlias(lineasMaterial[i]?.clave || claveMaterial(lineasMaterial[i]?.descripcion || ''), cambio.codigo);
+                }}
+                onAgregar={async (i, nuevo) => {
+                  const usados = precios.map(p => p.codigo).filter(c => /^SG2\d{2}$/.test(c)).map(c => Number(c.slice(2)));
+                  const codigo = `SG${Math.max(200, ...usados) + 1}`;
+                  const { error: e } = await supabase.from('lista_precios').insert({
+                    codigo, descripcion: nuevo.descripcion, categoria: nuevo.categoria,
+                    precio_iva: nuevo.precioIva, precio: Math.round((nuevo.precioIva / 1.19) * 100) / 100, lleva_iva: true, activo: true,
+                    nota: 'Agregado por Ingeniería desde el material pedido en campo.'
+                  });
+                  if (e) return { error: e.message };
+                  await guardarAlias(lineasMaterial[i]?.clave, codigo);
+                  setMaterial(m => ({ ...m, correcciones: { ...m.correcciones, [i]: { ...(m.correcciones[i] || {}), codigo } } }));
+                  await catalogo.recargar?.();
+                  return { codigo };
+                }}
+              />
+
+              <label className={`${L} mt-4 max-w-xs`}>Desplazamiento ($)
+                <input className={INPUT} inputMode="numeric" aria-label="Desplazamiento" value={desplazamiento ? Number(desplazamiento).toLocaleString('es-CO') : ''} placeholder="0"
+                  onChange={e => setDesplazamiento(soloDigitos(e.target.value))} />
+                <span className="ayuda">Transporte y viáticos; se suma al precio tal cual, sin margen.</span>
+              </label>
+
               <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_260px] gap-6 mt-5">
                 <table className="tabla">
                   <tbody>
+                    {venta.precioKit !== null && (
+                      <>
+                        <tr><td>Precio del Kit {kit.codigo}</td><td className="text-right whitespace-nowrap">{pesos(venta.precioKit)}</td></tr>
+                        {venta.extraMaterial > 0 && <tr><td>Material por encima de lo considerado, con el margen</td><td className="text-right whitespace-nowrap">{pesos(venta.extraMaterial)}</td></tr>}
+                      </>
+                    )}
+                    {venta.desplazamiento > 0 && <tr data-testid="fila-desplazamiento"><td>Desplazamiento</td><td className="text-right whitespace-nowrap">{pesos(venta.desplazamiento)}</td></tr>}
                     <tr><td>Equipos y materiales (precio variable)</td><td className="text-right whitespace-nowrap">{pesos(venta.equipos)}</td></tr>
-                    <tr><td>Otros materiales</td><td className="text-right whitespace-nowrap">{pesos(venta.otros)}</td></tr>
+                    <tr><td>Otros materiales{valorMaterial && valorMaterial.medido > paramVenta.otrosMateriales ? ' (medidos en campo)' : ''}</td><td className="text-right whitespace-nowrap">{pesos(venta.otros)}</td></tr>
                     <tr><td>Mano de obra</td><td className="text-right whitespace-nowrap">{pesos(venta.manoObra)}</td></tr>
                     <tr className="total"><td>Costo base</td><td className="text-right whitespace-nowrap">{pesos(venta.base)}</td></tr>
                     <tr><td>Comisión del asesor ({pct(PARAMETROS_VENTA.comision)})</td><td className="text-right whitespace-nowrap">{pesos(venta.comision)}</td></tr>

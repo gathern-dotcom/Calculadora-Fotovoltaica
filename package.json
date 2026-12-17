@@ -13,7 +13,8 @@
     "verificar:precios": "node pruebas/verificar-precios.mjs",
     "verificar:materiales": "node pruebas/verificar-materiales.mjs",
     "verificar:venta": "node pruebas/verificar-precio-venta.mjs",
-    "verificar:propuesta": "node pruebas/verificar-propuesta.mjs"
+    "verificar:propuesta": "node pruebas/verificar-propuesta.mjs",
+    "verificar:material": "node pruebas/verificar-material.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
