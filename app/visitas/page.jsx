@@ -123,6 +123,9 @@ function ListaVisitas({ perfil, salir }) {
           </div>
         </div>
         <div className="flex items-center gap-2 text-xs">
+          <a href="/hojas-vida" className="border border-border rounded-lg px-2.5 py-1.5 font-semibold text-brand-blue">
+            Hojas de vida
+          </a>
           {perfil.rol !== 'infraestructura' && (
             <a href="/" className="border border-border rounded-lg px-2.5 py-1.5 font-semibold text-brand-blue">
               Dimensionador
