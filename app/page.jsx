@@ -6,6 +6,8 @@ import Header from '../components/Header';
 import DimensionadorTab from '../components/DimensionadorTab';
 import ParametrosTab from '../components/ParametrosTab';
 import ProyectosTab from '../components/ProyectosTab';
+import HojasVidaLista from '../components/hojas-vida/HojasVidaLista';
+import HojaVidaDetalle from '../components/hojas-vida/HojaVidaDetalle';
 import ViabilityModal from '../components/ViabilityModal';
 import AuthGate from '../components/AuthGate';
 import { sumarDiasBogota, hoyBogota } from '../lib/fechas';
@@ -76,6 +78,7 @@ function IrAVisitas() {
 function DimensionadorApp({ perfil, salir }) {
   // Pestaña activa: 'cotizador' | 'portafolio' | 'proyectos' | (Preventa) 'ingenieria' | 'parametros'
   const [activeTab, setActiveTab] = useState('cotizador');
+  const [hojaAbierta, setHojaAbierta] = useState(null);
   const esPreventa = perfil?.rol === 'preventa' || perfil?.rol === 'admin';
 
   // ---- Cotizador 2027 (motor v5) ----
@@ -832,6 +835,7 @@ function DimensionadorApp({ perfil, salir }) {
             { id: 'cotizador', texto: 'Cotizador' },
             { id: 'portafolio', texto: 'Portafolio 2027' },
             { id: 'proyectos', texto: 'Proyectos', contador: proyectos.length },
+            { id: 'hojas-vida', texto: 'Hojas de vida' },
             ...(esPreventa
               ? [
                   { id: 'ingenieria-medida', texto: 'Ingeniería a la medida' },
@@ -844,7 +848,7 @@ function DimensionadorApp({ perfil, salir }) {
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => { setActiveTab(t.id); if (t.id === 'hojas-vida') setHojaAbierta(null); }}
               aria-current={activeTab === t.id ? 'page' : undefined}
               className={`relative px-3 py-3 text-[13px] sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-[3px] -mb-px ${
                 activeTab === t.id ? 'border-brand-blue text-brand-blue' : 'border-transparent text-brand-muted hover:text-[#1E2A40]'
@@ -885,6 +889,16 @@ function DimensionadorApp({ perfil, salir }) {
         )}
 
         {activeTab === 'portafolio' && <PortafolioView portafolio={portafolio} perfil={perfil} />}
+
+        {activeTab === 'hojas-vida' && (
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-7 py-6">
+            {hojaAbierta ? (
+              <HojaVidaDetalle key={hojaAbierta} id={hojaAbierta} perfil={perfil} onVolver={() => setHojaAbierta(null)} />
+            ) : (
+              <HojasVidaLista perfil={perfil} onAbrir={setHojaAbierta} />
+            )}
+          </div>
+        )}
 
         {perfil?.rol === 'admin' && activeTab === 'administracion' && <AdministracionView portafolio={portafolio} perfil={perfil} catalogo={catalogo} />}
 

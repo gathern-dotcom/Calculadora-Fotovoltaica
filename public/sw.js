@@ -2,14 +2,15 @@
 // - Archivos de la app (/_next/static): se guardan la primera vez y se sirven desde el celular.
 // - Páginas: se piden a internet y se guarda copia; sin señal se usa la copia.
 // - API y Supabase: siempre por internet (la app maneja la falta de señal).
-const VERSION = 'campo-v2';
+const VERSION = 'campo-v3';
 const ESTATICOS = `${VERSION}-estaticos`;
 const PAGINAS = `${VERSION}-paginas`;
 const SHELL_VISITA = '/visitas/__shell';
+const SHELL_HOJA = '/hojas-vida/__shell';
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(PAGINAS).then(c => c.addAll(['/visitas', '/logo-sinergy.webp', '/manifest.webmanifest']).catch(() => null))
+    caches.open(PAGINAS).then(c => c.addAll(['/visitas', '/hojas-vida', '/logo-sinergy.webp', '/manifest.webmanifest']).catch(() => null))
   );
   self.skipWaiting();
 });
@@ -31,6 +32,8 @@ async function guardarPagina(ruta, res) {
   await paginas.put(ruta, res.clone());
   // Cualquier visita sirve de base para abrir otra sin señal
   if (/^\/visitas\/[^/]+$/.test(ruta)) await paginas.put(SHELL_VISITA, res.clone());
+  // Igual con las hojas de vida
+  if (/^\/hojas-vida\/[^/]+$/.test(ruta)) await paginas.put(SHELL_HOJA, res.clone());
   const recursos = [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) || [])];
   const estaticos = await caches.open(ESTATICOS);
   await Promise.all(
@@ -81,6 +84,8 @@ self.addEventListener('fetch', event => {
           return (
             (await cache.match(url.pathname)) ||
             (url.pathname.startsWith('/visitas/') ? await cache.match(SHELL_VISITA) : null) ||
+            (url.pathname.startsWith('/hojas-vida/') ? await cache.match(SHELL_HOJA) : null) ||
+            (url.pathname.startsWith('/hojas-vida') ? await cache.match('/hojas-vida') : null) ||
             (await cache.match('/visitas')) ||
             new Response('<h1>Sin señal</h1><p>Esta página no está guardada en el celular.</p>', {
               status: 503,
