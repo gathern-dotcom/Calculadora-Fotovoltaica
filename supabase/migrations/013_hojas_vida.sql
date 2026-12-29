@@ -85,10 +85,12 @@ create table if not exists public.hoja_vida_cambios (
   observacion text,
   version integer not null
 );
--- La hoja se registra en el historial en el mismo momento en que se crea
+-- Llave foránea inmediata (una versión anterior de este archivo la dejaba diferida,
+-- y en el editor de Supabase, que corre todo en una transacción, eso dejaba
+-- revisiones pendientes que impedían los ALTER TABLE del final)
 alter table public.hoja_vida_cambios drop constraint if exists hoja_vida_cambios_hoja_id_fkey;
 alter table public.hoja_vida_cambios add constraint hoja_vida_cambios_hoja_id_fkey
-  foreign key (hoja_id) references public.hojas_vida (id) deferrable initially deferred;
+  foreign key (hoja_id) references public.hojas_vida (id);
 create index if not exists hoja_vida_cambios_hoja_idx on public.hoja_vida_cambios (hoja_id, fecha desc);
 
 -- 2. Diferencias entre versiones (para el historial) ---------------------
@@ -439,19 +441,6 @@ create trigger proyectos_crear_hoja_vida
   after insert or update of estado on public.proyectos
   for each row execute function public.hv_crear_desde_proyecto();
 
--- Proyectos ya ganados antes de esta migración
-insert into public.hojas_vida (proyecto_id, cliente, ubicacion, tipo_sistema, kit_codigo, equipos_pendientes, estructura, cableado, observacion_cambio)
-select p.id, coalesce(nullif(btrim(p.cliente), ''), 'Sin nombre'), p.ubicacion,
-       p.parametros -> 'entrada' ->> 'tipoSistema',
-       coalesce(p.kit_codigo, p.parametros -> 'ingenieria' ->> 'kitCodigo'),
-       true,
-       public.hv_materiales_diseno(p.parametros, array['Estructura']),
-       public.hv_materiales_diseno(p.parametros, array['Cable', 'Cajas combinadoras', 'Protecciones'])
-         || public.hv_material_campo(p.id, array['Cable', 'Cajas combinadoras', 'Protecciones']),
-       'Creada al activar las hojas de vida (proyecto ya ganado)'
-from public.proyectos p
-where p.estado = 'ganado'
-on conflict (proyecto_id) do nothing;
 
 -- 7. Reglas de acceso -----------------------------------------------------
 alter table public.hojas_vida enable row level security;
@@ -487,3 +476,17 @@ create policy hoja_vida_cambios_select on public.hoja_vida_cambios for select to
 
 -- Infraestructura necesita leer los proyectos ganados para completar los equipos
 -- (la política de lectura de proyectos ya permite a todos los roles).
+
+-- 8. Proyectos ya ganados antes de esta migración (al final, con todo lo demás listo)
+insert into public.hojas_vida (proyecto_id, cliente, ubicacion, tipo_sistema, kit_codigo, equipos_pendientes, estructura, cableado, observacion_cambio)
+select p.id, coalesce(nullif(btrim(p.cliente), ''), 'Sin nombre'), p.ubicacion,
+       p.parametros -> 'entrada' ->> 'tipoSistema',
+       coalesce(p.kit_codigo, p.parametros -> 'ingenieria' ->> 'kitCodigo'),
+       true,
+       public.hv_materiales_diseno(p.parametros, array['Estructura']),
+       public.hv_materiales_diseno(p.parametros, array['Cable', 'Cajas combinadoras', 'Protecciones'])
+         || public.hv_material_campo(p.id, array['Cable', 'Cajas combinadoras', 'Protecciones']),
+       'Creada al activar las hojas de vida (proyecto ya ganado)'
+from public.proyectos p
+where p.estado = 'ganado'
+on conflict (proyecto_id) do nothing;
