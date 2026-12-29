@@ -6,6 +6,7 @@ import { hoyBogota } from '../../lib/fechas';
 import { apiFetch } from '../../lib/api';
 import { contarPendientesHojas, crearHojaManual, listarHojas, prepararHojasSinSenal, sincronizarTodasLasHojas } from '../../lib/hojas-vida-datos';
 import { Aviso, Boton, Mensaje, Semaforo, Ventana, fmt, puedeCrearHV, puedeEditarHV } from './comun';
+import ImportarExcel from './ImportarExcel';
 
 const ORDEN = { falla: 0, alerta: 1, instalacion: 2, ok: 3 };
 const FILTROS = {
@@ -113,6 +114,7 @@ export default function HojasVidaLista({ perfil, onAbrir }) {
   const [buscar, setBuscar] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [nuevo, setNuevo] = useState(false);
+  const [importar, setImportar] = useState(false);
   const [estado, setEstado] = useState(null);
   const [pendientes, setPendientes] = useState(0);
   const hoy = hoyBogota();
@@ -224,9 +226,14 @@ export default function HojasVidaLista({ perfil, onAbrir }) {
             ))}
           </select>
           {puedeCrearHV(perfil?.rol) && (
-            <Boton onClick={() => setNuevo(true)} disabled={sinSenal}>
-              + Sistema anterior
-            </Boton>
+            <>
+              <Boton onClick={() => setImportar(true)} disabled={sinSenal}>
+                Importar desde Excel
+              </Boton>
+              <Boton onClick={() => setNuevo(true)} disabled={sinSenal}>
+                + Sistema anterior
+              </Boton>
+            </>
           )}
         </div>
         <div className="flex flex-wrap gap-3 mt-2">
@@ -300,6 +307,18 @@ export default function HojasVidaLista({ perfil, onAbrir }) {
           ))}
         </ul>
       </div>
+
+      {importar && (
+        <ImportarExcel
+          clientesExistentes={(hojas || []).map(h => h.cliente)}
+          onCerrar={() => setImportar(false)}
+          onListo={async id => {
+            setImportar(false);
+            if (id) onAbrir(id);
+            else await cargar();
+          }}
+        />
+      )}
 
       {nuevo && (
         <SistemaAnterior

@@ -15,7 +15,8 @@
     "verificar:venta": "node pruebas/verificar-precio-venta.mjs",
     "verificar:propuesta": "node pruebas/verificar-propuesta.mjs",
     "verificar:material": "node pruebas/verificar-material.mjs",
-    "verificar:hojas": "node pruebas/verificar-hojas-vida.mjs"
+    "verificar:hojas": "node pruebas/verificar-hojas-vida.mjs",
+    "verificar:importar": "node pruebas/verificar-importar-excel.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -25,7 +26,8 @@
     "next": "14.2.5",
     "pdf-lib": "^1.17.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.19",
